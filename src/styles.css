@@ -505,6 +505,15 @@ body,
   pointer-events: none;
 }
 
+/* The sports pile in the corner: the same, and also not clickable (yet). */
+[data-room-pile] {
+  position: absolute;
+  background-image: var(--pile-image);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+
 /*
  * The door. Only drawn while the intro runs (the head script puts
  * `room-intro` on <html>), and its art is only referenced then, so no

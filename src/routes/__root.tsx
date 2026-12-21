@@ -33,7 +33,7 @@ export const Route = createRootRoute({
 			// The wall is a CSS image, so the browser only learns of it once
 			// the stylesheet is parsed. Preloading starts the fetch straight
 			// off the HTML: it is the page's largest paint at every width.
-			// The desk, also a CSS image, is part of that same first view.
+			// The desk and the sports pile, also CSS images, are part of that same first view.
 			// (The door is not preloaded: only a first visit draws it, and the
 			// head script decides that after this HTML is already written.)
 			{
@@ -47,6 +47,11 @@ export const Route = createRootRoute({
 				as: "image",
 				href: ROOM_ART.desk,
 				fetchPriority: "high",
+			},
+			{
+				rel: "preload",
+				as: "image",
+				href: ROOM_ART.pile,
 			},
 		],
 	}),
