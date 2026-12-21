@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { type KeyboardEvent, useEffect, useRef } from "react";
-import type { HotspotId } from "#/config/scene";
-import { SCENE_HOME, SCENE_HOTSPOTS } from "#/config/scene";
+import type { SectionRoute } from "#/config/scene";
+import { SCENE_HOME } from "#/config/scene";
 import { cn } from "#/lib/utils.ts";
 
 /** Target of the toggle button's aria-controls. */
@@ -14,9 +14,19 @@ export const SECTION_NAV_ID = "section-nav";
  */
 export const NAV_TOGGLE_ID = "section-nav-toggle";
 
+/**
+ * One entry: a section (opens its panel) or an external link (new tab).
+ * The room's wall items and the pinboard's hotspots both have this shape.
+ */
+export type NavItem =
+	| { id: string; label: string; route: SectionRoute; href?: undefined }
+	| { id: string; label: string; href: string; route?: undefined };
+
 export interface SectionNavProps {
-	hoveredId: HotspotId | null;
-	onHoverChange: (id: HotspotId | null) => void;
+	/** In nav order, after Home. */
+	items: ReadonlyArray<NavItem>;
+	hoveredId: string | null;
+	onHoverChange: (id: string | null) => void;
 	/**
 	 * Desktop collapse state. Only affects md and up: below md the list is
 	 * the sole navigation and is always visible, whatever this says.
@@ -60,6 +70,7 @@ const linkClass = cn(
  * Hover and focus both drive the scene's hover highlight.
  */
 export function SectionNav({
+	items,
 	hoveredId,
 	onHoverChange,
 	open,
@@ -123,11 +134,11 @@ export function SectionNav({
 			className={cn(
 				"w-full",
 				hideBelowMd && "max-md:hidden",
-				// Opens just inside the frame's top-right corner, below the toggle
-				// that sits on the wood there. The right offset includes
-				// --scroll-lock-gap so the popover doesn't jump when an open panel
-				// removes a page scrollbar.
-				"md:fixed md:top-[calc(var(--frame-top)+0.5rem)] md:right-[calc(var(--frame-right)+0.5rem+var(--scroll-lock-gap,0px))] md:z-50 md:w-44 md:rounded-lg md:border md:bg-popover md:p-2 md:shadow-lg",
+				// Opens just below the toggle, at offsets the layout sets
+				// (--nav-popover-*). The right offset includes --scroll-lock-gap
+				// so the popover doesn't jump when an open panel removes a page
+				// scrollbar.
+				"md:fixed md:top-(--nav-popover-top) md:right-[calc(var(--nav-popover-right)+var(--scroll-lock-gap,0px))] md:z-50 md:w-44 md:rounded-lg md:border md:bg-popover md:p-2 md:shadow-lg",
 				"motion-safe:duration-200",
 				// visibility (not just opacity) so closed links are out of the
 				// tab order — and already are in the pre-hydration HTML.
@@ -154,43 +165,43 @@ export function SectionNav({
 						{SCENE_HOME.label}
 					</Link>
 				</li>
-				{SCENE_HOTSPOTS.map((hotspot) => {
+				{items.map((item) => {
 					const hover = {
-						onMouseEnter: () => onHoverChange(hotspot.id),
+						onMouseEnter: () => onHoverChange(item.id),
 						onMouseLeave: () => onHoverChange(null),
-						onFocus: () => onHoverChange(hotspot.id),
+						onFocus: () => onHoverChange(item.id),
 						onBlur: () => onHoverChange(null),
 						className: cn(
 							linkClass,
 							// text-foreground too: muted-foreground only clears
 							// WCAG AA on the plain background, not on accent/50.
-							hoveredId === hotspot.id && "bg-accent/50 text-foreground",
+							hoveredId === item.id && "bg-accent/50 text-foreground",
 						),
 					};
 					return (
-						<li key={hotspot.id}>
-							{hotspot.route !== undefined ? (
+						<li key={item.id}>
+							{item.route !== undefined ? (
 								<Link
-									to={hotspot.route}
+									to={item.route}
 									activeOptions={{ includeSearch: false }}
-									onClick={() => onLinkClick(hotspot.route)}
+									onClick={() => onLinkClick(item.route)}
 									{...hover}
 								>
-									{hotspot.label}
+									{item.label}
 								</Link>
 							) : (
-								// An external hotspot is a plain anchor: same row, same
-								// hover sync with the board, but it leaves the site in
+								// An external item is a plain anchor: same row, same
+								// hover sync with the wall, but it leaves the site in
 								// a new tab instead of opening a panel. Still an
 								// a[href], so the arrow-key roving above includes it.
 								<a
-									href={hotspot.href}
+									href={item.href}
 									target="_blank"
 									rel="noopener noreferrer"
 									onClick={() => onLinkClick(null)}
 									{...hover}
 								>
-									{hotspot.label}
+									{item.label}
 									<span className="sr-only"> (opens in a new tab)</span>
 								</a>
 							)}

@@ -1,6 +1,3 @@
-// Relative, not "#/": the image scripts load this file through tsx.
-import { SAY_HI_URL } from "../content/contact";
-
 /**
  * Pixel size of board.png after the pipeline's trim. The scene IS the board,
  * so this pair is the scene's aspect ratio; `npm run optimize-images` fails
@@ -73,8 +70,7 @@ export type HotspotId =
 	| "career"
 	| "education"
 	| "github"
-	| "links"
-	| "say-hi";
+	| "links";
 
 export type SectionRoute =
 	| "/resume"
@@ -465,44 +461,6 @@ export const SCENE_LAYERS: ReadonlyArray<SceneLayer> = [
 			[0.0489, 0.1338],
 			[0.2233, 0.0997],
 			[0.3168, 0.0945],
-		],
-	},
-	{
-		kind: "hotspot",
-		id: "say-hi",
-		label: "Say hi",
-		href: SAY_HI_URL,
-		image: "/images/say-hi.webp",
-		box: { x: 0.755, y: 0.628, width: 0.155, height: 0.2203 },
-		zIndex: 70,
-		placeholderColor: "#0ea5e9",
-		rotation: -3,
-		tack: { color: "blue", variant: 3, at: [0.5, 0.1] },
-		polygon: [
-			[0.5005, 0.0025],
-			[0.529, 0.0075],
-			[0.5824, 0.0403],
-			[0.8062, 0.2033],
-			[0.8986, 0.2828],
-			[0.9729, 0.3623],
-			[0.9824, 0.4289],
-			[0.9929, 0.6963],
-			[0.9929, 0.922],
-			[0.971, 0.9478],
-			[0.8776, 0.9627],
-			[0.5614, 0.9697],
-			[0.0995, 0.9965],
-			[0.0605, 0.9935],
-			[0.03, 0.9687],
-			[0.0205, 0.9269],
-			[0.0214, 0.6854],
-			[0.0024, 0.4717],
-			[0.0043, 0.419],
-			[0.0129, 0.3931],
-			[0.0329, 0.3673],
-			[0.15, 0.2599],
-			[0.3462, 0.0999],
-			[0.4614, 0.0144],
 		],
 	},
 	{

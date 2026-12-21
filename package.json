@@ -11,6 +11,7 @@
     "optimize-images": "tsx scripts/optimize-images.ts",
     "trace-polygons": "tsx scripts/trace-hotspot-polygons.ts",
     "check-scene": "tsx scripts/check-scene.ts",
+    "build-room": "tsx scripts/build-room.ts",
     "build": "vite build",
     "preview": "vite preview",
     "format": "biome format",

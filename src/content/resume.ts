@@ -8,8 +8,6 @@
  * Contact and skills are transcribed verbatim from public/resume.pdf.
  */
 
-// Relative, not "#/": scene.ts reaches this file (through contact.ts) and
-// the image scripts load scene.ts through tsx.
 import { SOCIALS } from "./socials";
 
 interface ContactLink {

@@ -1,5 +1,4 @@
 import type { SceneLayer } from "#/config/scene";
-import { SAY_HI_URL } from "#/content/contact";
 
 /** Round a normalized coordinate to 4 decimal places for stable output. */
 function round4(value: number): number {
@@ -34,12 +33,7 @@ export function serializeSceneLayers(
 				if (layer.route !== undefined) {
 					lines.push(`\t\troute: ${s(layer.route)},`);
 				} else {
-					// The Gmail link is built from named constants in
-					// content/contact; keep the reference rather than
-					// freezing today's encoded URL into the config.
-					lines.push(
-						`\t\thref: ${layer.href === SAY_HI_URL ? "SAY_HI_URL" : s(layer.href)},`,
-					);
+					lines.push(`\t\thref: ${s(layer.href)},`);
 				}
 			}
 			lines.push(`\t\timage: ${s(layer.image)},`);

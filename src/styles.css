@@ -412,3 +412,167 @@ body,
     opacity: 1;
   }
 }
+
+/*
+ * The room (v2's homepage). Driven by custom properties set on [data-room]
+ * from src/config/room.ts (components/room/room.tsx).
+ *
+ * [data-room] fills the viewport at every width and is the size container
+ * that everything inside measures against (cqw/cqh).
+ *
+ * Each scene (the wall, and the door that the first visit walks in
+ * through) is a [data-grid]: the art cut into columns and rows, laid out so
+ * the scene fills the room exactly — ceiling, floor and both side walls
+ * always in view — by stretching or squeezing only the plain bands. The
+ * grid's tracks and its unit --u come from components/room/stretch-grid.ts.
+ *
+ * No background-color on any of the art, as with the pinboard's layers: a
+ * fill under art that has not decoded yet is a load flash.
+ */
+[data-room] {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  container-type: size;
+}
+
+[data-room-scene] {
+  position: absolute;
+  inset: 0;
+}
+
+[data-grid] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+
+/*
+ * Each cell reaches one pixel into its right and bottom neighbours, under
+ * them in paint order, so the fractional joins between cells never leave a
+ * hairline of the page showing through. What fills that pixel is the art's
+ * own continuation, since every cell draws the whole image.
+ */
+[data-grid-cell] {
+  position: relative;
+  margin: 0 -1px -1px 0;
+  background-repeat: no-repeat;
+}
+
+[data-room-grid] > [data-grid-cell] {
+  background-image: var(--room-image);
+}
+
+/*
+ * The wall's bleed (see GridBleed in components/room/stretch-grid.ts): the
+ * grid reaches past the room on every side by the bleed's own size, so the
+ * art's tracks stay exactly in place. Zero, and so nothing, except while
+ * the door intro is running.
+ */
+[data-room-grid] {
+  inset: calc(-1 * var(--bleed-y, 0px)) calc(-1 * var(--bleed-x, 0px));
+}
+
+/*
+ * The flight clip, laid exactly over the window's glass. Invisible except
+ * while a flight is playing; the clip's first and last frames match the
+ * still, so the fades only have to hide the codec's colour shift.
+ */
+[data-room-flight] {
+  position: absolute;
+  display: block;
+  object-fit: fill;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--flight-fade-out) linear;
+}
+
+[data-room-flight][data-flying] {
+  opacity: 1;
+  transition-duration: var(--flight-fade-in);
+}
+
+/*
+ * The door. Only drawn while the intro runs (the head script puts
+ * `room-intro` on <html>), and its art is only referenced then, so no
+ * other visit ever downloads it. GSAP only ever transforms [data-door]
+ * (the walk) and [data-door-leaf] (the swing); neither has a React inline
+ * style.
+ */
+[data-door] {
+  display: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* The doorway: the leaf's box, and the 3D space it swings in. */
+[data-door-way] {
+  position: absolute;
+  perspective-origin: 50% 50%;
+}
+
+[data-door-leaf] {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  transform-origin: 0% 50%;
+  backface-visibility: hidden;
+}
+
+[data-door-shade] {
+  position: absolute;
+  inset: 0;
+  background-color: rgb(0 0 0);
+  opacity: 0;
+}
+
+/*
+ * The intro's CSS half; see components/room/intro-boot.ts. `room-intro`
+ * draws the door. `room-intro-pending` holds both the door and the room
+ * hidden until the GSAP timeline takes over, which it does by writing its
+ * start states inline and removing the class in the same task.
+ *
+ * The room's hold is itself an animation, which is the failsafe: after the
+ * delay it ends at opacity 1, and the head script, seeing it end, drops
+ * both classes — so if the timeline never arrives the visitor is simply in
+ * the room, without the door.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html.room-intro [data-door] {
+    display: block;
+  }
+
+  /* While the walk shows the room smaller than the screen. */
+  html.room-intro [data-room-grid] {
+    --bleed-x: calc(var(--room-bleed) * 100cqw);
+    --bleed-y: calc(var(--room-bleed) * 100cqh);
+  }
+
+  html.room-intro [data-door-grid] > [data-grid-cell] {
+    background-image: var(--door-image);
+  }
+
+  html.room-intro [data-door-leaf] {
+    background-image: var(--door-leaf-image);
+  }
+
+  html.room-intro-pending [data-door] {
+    opacity: 0;
+  }
+
+  html.room-intro-pending [data-room-scene] {
+    animation: room-intro-failsafe 1ms linear var(--room-intro-failsafe, 3000ms)
+      both;
+  }
+}
+
+@keyframes room-intro-failsafe {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
