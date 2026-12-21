@@ -27,11 +27,13 @@ const timelineModule =
  */
 function artReady(): Promise<unknown> {
 	return Promise.all(
-		[ROOM_ART.wall, ROOM_ART.door, ROOM_ART.doorLeaf].map((url) => {
-			const image = new Image();
-			image.src = url;
-			return image.decode().catch(() => undefined);
-		}),
+		[ROOM_ART.wall, ROOM_ART.desk, ROOM_ART.door, ROOM_ART.doorLeaf].map(
+			(url) => {
+				const image = new Image();
+				image.src = url;
+				return image.decode().catch(() => undefined);
+			},
+		),
 	);
 }
 

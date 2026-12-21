@@ -494,6 +494,18 @@ body,
 }
 
 /*
+ * The desk under the window: decoration, not clickable. Its shadows are
+ * painted into the wall's art, so this is only the desk itself.
+ */
+[data-room-desk] {
+  position: absolute;
+  background-image: var(--desk-image);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  pointer-events: none;
+}
+
+/*
  * The door. Only drawn while the intro runs (the head script puts
  * `room-intro` on <html>), and its art is only referenced then, so no
  * other visit ever downloads it. GSAP only ever transforms [data-door]

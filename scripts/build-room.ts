@@ -4,8 +4,13 @@
  *
  *   npm run build-room
  *
- *   wall.png           -> wall.webp, the view through the window cleaned
- *                         up (ROOM_WINDOW_CLEANUP)
+ *   desk.png           -> desk.webp, trimmed to the desk and sized for the
+ *                         wall (ROOM_DESK)
+ *   wall.png           -> wall.webp: the view through the window cleaned
+ *                         up (ROOM_WINDOW_CLEANUP), the window moved up and
+ *                         shrunk (ROOM_WINDOW_MOVE), the floor deepened
+ *                         (ROOM_FLOOR) and the desk's shadows painted in
+ *                         (ROOM_DESK_SHADOW)
  *   door.png           -> door.webp (the leaf cut out, a hole left behind)
  *                         door-leaf.webp (the leaf alone)
  *   Window-Flight.mp4  -> window-flight.mp4, cropped to the window's glass
@@ -29,19 +34,31 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, statSync } from "node:fs";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
+import sharp, { type Channels } from "sharp";
 import {
+	type ArtRect,
+	DESK_SOURCE,
 	DOOR_GRID,
 	DOOR_HOLE_INSET,
 	DOOR_LEAF,
+	deskBox,
+	deskPoint,
 	fixedCellFor,
 	flightBox,
 	flightCrop,
+	floorLineY,
+	movedWindowRect,
 	ROOM_ART,
+	ROOM_DESK,
+	ROOM_DESK_SHADOW,
+	ROOM_FLOOR,
 	ROOM_GRID,
 	ROOM_SOURCE_PIXELS,
+	ROOM_WALL_PATCH,
+	ROOM_WINDOW_ART,
 	ROOM_WINDOW_CLEANUP,
 	ROOM_WINDOW_GLASS,
+	ROOM_WINDOW_MOVE,
 } from "../src/config/room";
 
 const sourceDir = fileURLToPath(
@@ -52,6 +69,7 @@ const outDir = fileURLToPath(new URL("../public/", import.meta.url));
 const SOURCES = {
 	wall: `${sourceDir}wall.png`,
 	door: `${sourceDir}door.png`,
+	desk: `${sourceDir}desk.png`,
 	flight: `${sourceDir}Window-Flight.mp4`,
 };
 
@@ -61,6 +79,7 @@ const SOURCES = {
  */
 const WALL_WEBP_QUALITY = 85;
 const DOOR_WEBP_QUALITY = 88;
+const DESK_WEBP_QUALITY = 88;
 /** The hole's edge must stay hard: it is where the leaf meets the frame. */
 const DOOR_ALPHA_QUALITY = 100;
 /** 0..6, encode time only. This runs by hand, so take the slowest. */
@@ -95,6 +114,35 @@ const CLEANUP_CONTEXT = 16;
  * before the cleanup: most of it is the video's own compression).
  */
 const MATCH_TOLERANCE = 4;
+
+/**
+ * Wall pixels of plain wall cut out with the window on every side. The
+ * moved window fades into the patched wall over the outer WINDOW_FEATHER
+ * of them (at the window's new size), so the join falls in plain paper,
+ * where it cannot be seen, and the window's own pixels stay untouched.
+ */
+const WINDOW_MARGIN = 12;
+const WINDOW_FEATHER = 10;
+
+/**
+ * How far, in wall pixels, the moved glass may sit from where the page lays
+ * the clip (movedWindowRect) after the build rounds it to whole pixels.
+ * The clip reaches ROOM_FLIGHT_BLEED video pixels (about 1.6 wall pixels at
+ * this scale) into the window's dark outline, which hides less than that.
+ */
+const GLASS_PLACEMENT_TOLERANCE = 1;
+
+/** Alpha above this counts as desk: the pinboard trim's threshold. */
+const DESK_ALPHA_THRESHOLD = 8;
+
+/**
+ * Wall pixels the desk's front feet must end above the wall's bottom edge,
+ * so their shadows still fit on the floor.
+ */
+const FEET_CLEARANCE = 3;
+
+/** Desk alpha at or above which its wall shadow is at full strength. */
+const SHADOW_SOLID_ALPHA = 240;
 
 const failures: string[] = [];
 
@@ -187,14 +235,256 @@ function meanDifference(a: Buffer, b: Buffer): number {
 	return sum / a.length;
 }
 
+/** A fractional rectangle in whole pixels of a picture. */
+function pixelRect(rect: ArtRect, width: number, height: number) {
+	return {
+		left: Math.round(rect.x * width),
+		top: Math.round(rect.y * height),
+		width: Math.round(rect.width * width),
+		height: Math.round(rect.height * height),
+	};
+}
+
+/** Bounding box of the pixels whose alpha is above `threshold`. */
+function alphaBox(
+	data: Buffer,
+	width: number,
+	height: number,
+	channels: number,
+	threshold: number,
+) {
+	let left = width;
+	let top = height;
+	let right = -1;
+	let bottom = -1;
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			if (data[(y * width + x) * channels + channels - 1] > threshold) {
+				left = Math.min(left, x);
+				right = Math.max(right, x);
+				top = Math.min(top, y);
+				bottom = Math.max(bottom, y);
+			}
+		}
+	}
+	return { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+const WALL_WIDTH = ROOM_SOURCE_PIXELS.wall.width;
+const WALL_HEIGHT = ROOM_SOURCE_PIXELS.wall.height;
+
+/**
+ * The window, with WINDOW_MARGIN of plain wall round it, in wall.png's
+ * pixels, and the same rectangle where the built wall has it.
+ */
+const windowCut = (() => {
+	const art = pixelRect(ROOM_WINDOW_ART, WALL_WIDTH, WALL_HEIGHT);
+	return {
+		left: art.left - WINDOW_MARGIN,
+		top: art.top - WINDOW_MARGIN,
+		width: art.width + 2 * WINDOW_MARGIN,
+		height: art.height + 2 * WINDOW_MARGIN,
+	};
+})();
+/** As fractions of the wall, exactly. */
+const windowCutMovedRect = movedWindowRect({
+	x: windowCut.left / WALL_WIDTH,
+	y: windowCut.top / WALL_HEIGHT,
+	width: windowCut.width / WALL_WIDTH,
+	height: windowCut.height / WALL_HEIGHT,
+});
+/** In whole wall pixels, as the build draws it. */
+const windowCutMoved = pixelRect(windowCutMovedRect, WALL_WIDTH, WALL_HEIGHT);
+
+/**
+ * Moves the window: covers its place in wall.png with plain wall
+ * (ROOM_WALL_PATCH), then draws it again where ROOM_WINDOW_MOVE says,
+ * fading it in over its margin. `pixels` is the whole wall, raw.
+ */
+async function moveWindow(
+	pixels: Buffer,
+	channels: Channels,
+): Promise<Buffer> {
+	const cut = windowCut;
+	const moved = windowCutMoved;
+	const piece = await sharp(pixels, {
+		raw: { width: WALL_WIDTH, height: WALL_HEIGHT, channels },
+	})
+		.extract(cut)
+		.resize(moved.width, moved.height, { fit: "fill", kernel: "lanczos3" })
+		.raw()
+		.toBuffer({ resolveWithObject: true });
+	const out = Buffer.from(pixels);
+	const patchLeft = Math.round(ROOM_WALL_PATCH.x * WALL_WIDTH);
+	const patchWidth = Math.round(ROOM_WALL_PATCH.width * WALL_WIDTH);
+	for (let y = cut.top; y < cut.top + cut.height; y++) {
+		for (let x = cut.left; x < cut.left + cut.width; x++) {
+			const from = (y * WALL_WIDTH + patchLeft + ((x - cut.left) % patchWidth)) * channels;
+			pixels.copy(out, (y * WALL_WIDTH + x) * channels, from, from + channels);
+		}
+	}
+	const feather = WINDOW_FEATHER * ROOM_WINDOW_MOVE.scale;
+	const pieceChannels = piece.info.channels;
+	for (let y = 0; y < moved.height; y++) {
+		for (let x = 0; x < moved.width; x++) {
+			const edge = Math.min(x, y, moved.width - 1 - x, moved.height - 1 - y);
+			const alpha = Math.min(1, edge / feather);
+			const to = ((moved.top + y) * WALL_WIDTH + moved.left + x) * channels;
+			const from = (y * moved.width + x) * pieceChannels;
+			for (let c = 0; c < 3; c++) {
+				out[to + c] = Math.round(
+					piece.data[from + c] * alpha + out[to + c] * (1 - alpha),
+				);
+			}
+		}
+	}
+	return out;
+}
+
+/**
+ * Deepens the floor: takes ROOM_FLOOR.deepen rows of plain wall out at
+ * ROOM_FLOOR.cutAt and stretches the boards down by as many.
+ */
+async function deepenFloor(
+	pixels: Buffer,
+	channels: Channels,
+): Promise<Buffer> {
+	const cutAt = Math.round(ROOM_FLOOR.cutAt * WALL_HEIGHT);
+	const rows = Math.round(ROOM_FLOOR.deepen * WALL_HEIGHT);
+	const boards = Math.round(ROOM_FLOOR.boards * WALL_HEIGHT);
+	const rowBytes = WALL_WIDTH * channels;
+	const deeper = await sharp(pixels, {
+		raw: { width: WALL_WIDTH, height: WALL_HEIGHT, channels },
+	})
+		.extract({ left: 0, top: boards, width: WALL_WIDTH, height: WALL_HEIGHT - boards })
+		.resize(WALL_WIDTH, WALL_HEIGHT - boards + rows, {
+			fit: "fill",
+			kernel: "lanczos3",
+		})
+		.raw()
+		.toBuffer();
+	return Buffer.concat([
+		pixels.subarray(0, cutAt * rowBytes),
+		pixels.subarray((cutAt + rows) * rowBytes, boards * rowBytes),
+		deeper,
+	]);
+}
+
+/** "rgb(r g b)" from a 0..1 multiply tint. */
+function tintColour(tint: ReadonlyArray<number>): string {
+	return `rgb(${tint.map((value) => Math.round(value * 255)).join(",")})`;
+}
+
+/**
+ * The desk's shadows as a multiply layer over the built wall: RGB, 255
+ * where the wall is left as it is.
+ */
+async function deskShadows(): Promise<Buffer> {
+	const factors = Buffer.alloc(WALL_WIDTH * WALL_HEIGHT * 3, 255);
+
+	// On the wall: the desk's outline, moved, down to the floor's line.
+	const box = pixelRect(deskBox(), WALL_WIDTH, WALL_HEIGHT);
+	const outline = await sharp(SOURCES.desk)
+		.extract(pixelRect(DESK_SOURCE.box, ROOM_SOURCE_PIXELS.desk.width, ROOM_SOURCE_PIXELS.desk.height))
+		.resize(box.width, box.height, { fit: "fill", kernel: "lanczos3" })
+		.ensureAlpha()
+		.raw()
+		.toBuffer({ resolveWithObject: true });
+	const { offset, tint } = ROOM_DESK_SHADOW.wall;
+	const floorLine = Math.round((ROOM_FLOOR.line - ROOM_FLOOR.deepen) * WALL_HEIGHT);
+	for (let y = 0; y < box.height; y++) {
+		const wallY = box.top + offset + y;
+		if (wallY >= floorLine) {
+			break;
+		}
+		for (let x = 0; x < box.width; x++) {
+			const wallX = box.left + offset + x;
+			const alpha = outline.data[(y * box.width + x) * outline.info.channels + outline.info.channels - 1];
+			const cover = Math.min(1, alpha / SHADOW_SOLID_ALPHA);
+			for (let c = 0; c < 3; c++) {
+				const i = (wallY * WALL_WIDTH + wallX) * 3 + c;
+				factors[i] = Math.round(factors[i] * (1 - cover * (1 - tint[c])));
+			}
+		}
+	}
+
+	// On the floor: the shade under the desk and a shadow under every foot.
+	const { floor, feet } = ROOM_DESK_SHADOW;
+	const point = (x: number, y: number) => {
+		const at = deskPoint(x, y);
+		return { x: at.x * WALL_WIDTH, y: at.y * WALL_HEIGHT };
+	};
+	const backY = floorLineY() * WALL_HEIGHT;
+	const back = DESK_SOURCE.backFeet.x.map((x) => point(x, DESK_SOURCE.backFeet.y));
+	const front = DESK_SOURCE.frontFeet.x.map((x) => point(x, DESK_SOURCE.frontFeet.y));
+	const frontY = front[0].y;
+	const ellipse = (at: { x: number; y: number }, width: number) =>
+		`<ellipse cx="${at.x}" cy="${at.y}" rx="${width}" ry="${feet.height}" fill="${tintColour(feet.tint)}" filter="url(#feet)"/>`;
+	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WALL_WIDTH}" height="${WALL_HEIGHT}">
+<defs>
+<filter id="floor"><feGaussianBlur stdDeviation="${floor.blur}"/></filter>
+<filter id="feet"><feGaussianBlur stdDeviation="${feet.blur}"/></filter>
+</defs>
+<polygon points="${back[0].x + floor.shiftBack},${backY} ${back[1].x + floor.shiftBack},${backY} ${front[1].x + floor.shiftFront},${frontY} ${front[0].x + floor.shiftFront},${frontY}" fill="${tintColour(floor.tint)}" filter="url(#floor)"/>
+${back.map((at) => ellipse(at, feet.back)).join("")}
+${front.map((at) => ellipse(at, feet.front)).join("")}
+</svg>`;
+	const onFloor = await sharp(Buffer.from(svg))
+		.flatten({ background: "#ffffff" })
+		.removeAlpha()
+		.raw()
+		.toBuffer({ resolveWithObject: true });
+	for (let i = 0, j = 0; i < factors.length; i += 3, j += onFloor.info.channels) {
+		for (let c = 0; c < 3; c++) {
+			factors[i + c] = Math.round((factors[i + c] * onFloor.data[j + c]) / 255);
+		}
+	}
+	return factors;
+}
+
 mkdirSync(outPath("/room/"), { recursive: true });
 
 // Overlays ride on one fixed cell of their scene's grid. One that straddled
 // a stretch band would slide off its art as the scene stretches, so the
-// page does not draw it at all; this is where that is caught.
-if (!fixedCellFor(ROOM_GRID, flightBox())) {
+// page does not draw it at all; this is where that is caught. The same
+// goes for anything in the wall's own art that is not plain wall: the
+// window, and the desk with its shadows.
+if (!fixedCellFor(ROOM_GRID, movedWindowRect(flightBox()))) {
 	failures.push(
 		"the flight clip's box is not inside a single fixed cell of ROOM_GRID.",
+	);
+}
+if (!fixedCellFor(ROOM_GRID, windowCutMovedRect)) {
+	failures.push(
+		"the moved window (with its margin) is not inside a single fixed cell of ROOM_GRID: it would stretch with the wall.",
+	);
+}
+const desk = deskBox();
+const deskWithShadow = {
+	...desk,
+	width: desk.width + ROOM_DESK_SHADOW.wall.offset / WALL_WIDTH,
+	height: desk.height,
+};
+if (!fixedCellFor(ROOM_GRID, deskWithShadow)) {
+	failures.push(
+		"the desk (with its shadow) is not inside a single fixed cell of ROOM_GRID.",
+	);
+}
+const windowBottom = windowCutMovedRect.y + windowCutMovedRect.height;
+if (desk.y < windowBottom - (WINDOW_MARGIN * ROOM_WINDOW_MOVE.scale) / WALL_HEIGHT) {
+	failures.push(
+		"the desk reaches up into the window: move the window up (ROOM_WINDOW_MOVE.top) or narrow the desk (ROOM_DESK.width).",
+	);
+}
+if (windowBottom > ROOM_FLOOR.cutAt) {
+	failures.push(
+		"the moved window reaches down past ROOM_FLOOR.cutAt, where the floor takes out rows of wall.",
+	);
+}
+const frontFeet = deskPoint(0, DESK_SOURCE.frontFeet.y).y * WALL_HEIGHT;
+if (frontFeet > WALL_HEIGHT - FEET_CLEARANCE) {
+	failures.push(
+		`the desk's front feet end at y ${frontFeet.toFixed(1)}, past the floor (it ends at ${WALL_HEIGHT}): deepen the floor (ROOM_FLOOR.deepen) or narrow the desk (ROOM_DESK.width).`,
 	);
 }
 if (!fixedCellFor(DOOR_GRID, DOOR_LEAF)) {
@@ -203,7 +493,58 @@ if (!fixedCellFor(DOOR_GRID, DOOR_LEAF)) {
 const report: Array<[string, string]> = [];
 
 // ---------------------------------------------------------------------------
-// 1. The wall.
+// 1. The desk: trimmed to the desk itself and sized for the wall.
+// ---------------------------------------------------------------------------
+
+const deskSource = await sharp(SOURCES.desk)
+	.ensureAlpha()
+	.raw()
+	.toBuffer({ resolveWithObject: true });
+checkSize("desk.png", deskSource.info, ROOM_SOURCE_PIXELS.desk);
+const deskTrim = pixelRect(
+	DESK_SOURCE.box,
+	ROOM_SOURCE_PIXELS.desk.width,
+	ROOM_SOURCE_PIXELS.desk.height,
+);
+const deskFound = alphaBox(
+	deskSource.data,
+	deskSource.info.width,
+	deskSource.info.height,
+	deskSource.info.channels,
+	DESK_ALPHA_THRESHOLD,
+);
+if (
+	deskFound.left !== deskTrim.left ||
+	deskFound.top !== deskTrim.top ||
+	deskFound.width !== deskTrim.width ||
+	deskFound.height !== deskTrim.height
+) {
+	failures.push(
+		`desk.png's desk fills ${deskFound.width}x${deskFound.height} at ${deskFound.left},${deskFound.top}, but DESK_SOURCE.box says ${deskTrim.width}x${deskTrim.height} at ${deskTrim.left},${deskTrim.top}: re-measure DESK_SOURCE in src/config/room.ts.`,
+	);
+}
+const deskOut = {
+	width: Math.round(ROOM_DESK.width * WALL_WIDTH * ROOM_DESK.density),
+	height: Math.round(
+		(ROOM_DESK.width * WALL_WIDTH * ROOM_DESK.density * deskTrim.height) /
+			deskTrim.width,
+	),
+};
+await sharp(SOURCES.desk)
+	.extract(deskTrim)
+	.resize(deskOut.width, deskOut.height, { fit: "fill", kernel: "lanczos3" })
+	.webp({ quality: DESK_WEBP_QUALITY, alphaQuality: 100, effort: WEBP_EFFORT })
+	.toFile(outPath(ROOM_ART.desk));
+{
+	const box = pixelRect(desk, WALL_WIDTH, WALL_HEIGHT);
+	report.push([
+		ROOM_ART.desk,
+		`${formatKilobytes(statSync(outPath(ROOM_ART.desk)).size)} (${deskOut.width}x${deskOut.height}, drawn ${box.width}x${box.height} at ${box.left},${box.top} of the wall; front feet at y ${frontFeet.toFixed(1)})`,
+	]);
+}
+
+// ---------------------------------------------------------------------------
+// 2. The wall.
 // ---------------------------------------------------------------------------
 
 const wall = sharp(SOURCES.wall);
@@ -248,19 +589,63 @@ if (hasFfmpeg) {
 		],
 		context,
 	);
-	await sharp(SOURCES.wall)
+	const cleaned = await sharp(SOURCES.wall)
 		.removeAlpha()
 		.composite([{ input: cleanGlass, left: glass.left, top: glass.top }])
+		.raw()
+		.toBuffer({ resolveWithObject: true });
+	const channels = cleaned.info.channels;
+	let pixels = await moveWindow(cleaned.data, channels);
+	pixels = await deepenFloor(pixels, channels);
+	const shadows = await deskShadows();
+	for (let i = 0, j = 0; j < shadows.length; i += channels, j += 3) {
+		for (let c = 0; c < 3; c++) {
+			pixels[i + c] = Math.round((pixels[i + c] * shadows[j + c]) / 255);
+		}
+	}
+	await sharp(pixels, {
+		raw: { width: WALL_WIDTH, height: WALL_HEIGHT, channels },
+	})
+		.removeAlpha()
 		.webp({ quality: WALL_WEBP_QUALITY, effort: WEBP_EFFORT })
 		.toFile(outPath(ROOM_ART.wall));
 	report.push([
 		ROOM_ART.wall,
-		`${formatKilobytes(statSync(outPath(ROOM_ART.wall)).size)} (window cleaned: ${ROOM_WINDOW_CLEANUP || "none"})`,
+		`${formatKilobytes(statSync(outPath(ROOM_ART.wall)).size)} (window cleaned: ${ROOM_WINDOW_CLEANUP || "none"}; moved to ${Math.round(ROOM_WINDOW_MOVE.scale * 100)}% at y ${Math.round(ROOM_WINDOW_MOVE.top * WALL_HEIGHT)}; floor ${Math.round(ROOM_FLOOR.deepen * WALL_HEIGHT)}px deeper; desk shadows)`,
 	]);
+
+	// The page lays the clip where movedWindowRect puts the glass; the wall
+	// has it where the rounded resize above put it.
+	const scaleX = windowCutMoved.width / windowCut.width;
+	const scaleY = windowCutMoved.height / windowCut.height;
+	const drawn = {
+		left: windowCutMoved.left + (glass.left - windowCut.left) * scaleX,
+		top: windowCutMoved.top + (glass.top - windowCut.top) * scaleY,
+		right:
+			windowCutMoved.left + (glass.left + glass.width - windowCut.left) * scaleX,
+		bottom:
+			windowCutMoved.top + (glass.top + glass.height - windowCut.top) * scaleY,
+	};
+	const exact = movedWindowRect(ROOM_WINDOW_GLASS);
+	const placement = Math.max(
+		Math.abs(drawn.left - exact.x * WALL_WIDTH),
+		Math.abs(drawn.top - exact.y * WALL_HEIGHT),
+		Math.abs(drawn.right - (exact.x + exact.width) * WALL_WIDTH),
+		Math.abs(drawn.bottom - (exact.y + exact.height) * WALL_HEIGHT),
+	);
+	report.push([
+		"glass on the wall",
+		`${(exact.width * WALL_WIDTH).toFixed(1)}x${(exact.height * WALL_HEIGHT).toFixed(1)} at ${(exact.x * WALL_WIDTH).toFixed(1)},${(exact.y * WALL_HEIGHT).toFixed(1)}; drawn within ${placement.toFixed(2)}px of that`,
+	]);
+	if (placement > GLASS_PLACEMENT_TOLERANCE) {
+		failures.push(
+			`the moved glass is drawn ${placement.toFixed(2)}px from where the page lays the clip (limit ${GLASS_PLACEMENT_TOLERANCE}).`,
+		);
+	}
 }
 
 // ---------------------------------------------------------------------------
-// 2. The door: the leaf on its own, and the rest with a hole where it was.
+// 3. The door: the leaf on its own, and the rest with a hole where it was.
 // ---------------------------------------------------------------------------
 
 const door = await sharp(SOURCES.door)
@@ -312,7 +697,7 @@ report.push([
 ]);
 
 // ---------------------------------------------------------------------------
-// 3. The flight.
+// 4. The flight.
 // ---------------------------------------------------------------------------
 
 if (failures.length === 0) {
@@ -412,9 +797,11 @@ if (failures.length === 0) {
 	]);
 
 	// A flight fades in over the still, so the clip's first frame must look
-	// like the still's cleaned glass. Compared at the still's size, a few
-	// pixels in from the glass's edge (the clip and the glass are cut on
-	// different pixel grids, which only shows along the outline).
+	// like the still's cleaned glass. Compared at wall.png's size, before the
+	// window is moved (the page shrinks the clip by as much as the build
+	// shrinks the window), a few pixels in from the glass's edge (the clip
+	// and the glass are cut on different pixel grids, which only shows along
+	// the outline).
 	let match = Number.NaN;
 	if (cleanGlass) {
 		const inset = 6;
@@ -459,9 +846,10 @@ if (failures.length === 0) {
 			);
 		}
 	}
+	const placed = movedWindowRect(box);
 	report.push([
 		"clip on the wall",
-		`x ${box.x.toFixed(4)} y ${box.y.toFixed(4)} w ${box.width.toFixed(4)} h ${box.height.toFixed(4)}; video/still window drift ${(drift * 100).toFixed(3)}%; first frame vs still ${match.toFixed(2)} levels`,
+		`x ${placed.x.toFixed(4)} y ${placed.y.toFixed(4)} w ${placed.width.toFixed(4)} h ${placed.height.toFixed(4)}; video/still window drift ${(drift * 100).toFixed(3)}%; first frame vs still ${match.toFixed(2)} levels`,
 	]);
 }
 

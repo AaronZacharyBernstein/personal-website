@@ -1,9 +1,11 @@
-import { type CSSProperties, type ReactNode, useRef } from "react";
+import { type CSSProperties, Fragment, type ReactNode, useRef } from "react";
 import {
 	DOOR_GRID,
 	DOOR_INTRO,
 	DOOR_LEAF,
+	deskBox,
 	flightBox,
+	movedWindowRect,
 	ROOM_ART,
 	ROOM_FLIGHTS,
 	ROOM_GRID,
@@ -29,6 +31,7 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
  */
 const ROOM_STYLE = {
 	"--room-image": `url('${ROOM_ART.wall}')`,
+	"--desk-image": `url('${ROOM_ART.desk}')`,
 	"--door-image": `url('${ROOM_ART.door}')`,
 	"--door-leaf-image": `url('${ROOM_ART.doorLeaf}')`,
 	"--flight-fade-in": `${ROOM_FLIGHTS.fadeIn * 1000}ms`,
@@ -49,8 +52,14 @@ const DOOR_SCENE = {
 	cells: gridCells(DOOR_GRID, ROOM_SOURCE_PIXELS.door),
 };
 
-/** The clip's box: the very rectangle it was cropped from, on the window. */
-const FLIGHT_PLACE = placeInCell(ROOM_GRID, flightBox());
+/**
+ * The clip's box: the very rectangle it was cropped from, moved and shrunk
+ * with the window.
+ */
+const FLIGHT_PLACE = placeInCell(ROOM_GRID, movedWindowRect(flightBox()));
+
+/** The desk's box, under the window. */
+const DESK_PLACE = placeInCell(ROOM_GRID, deskBox());
 
 /** The door leaf's box in its frame, and the depth of the space it turns in. */
 const LEAF_PLACE = placeInCell(DOOR_GRID, DOOR_LEAF);
@@ -65,29 +74,56 @@ const DOORWAY_STYLE: CSSProperties | undefined = LEAF_PLACE
 		}
 	: undefined;
 
+/** Something drawn over a scene's art, inside the cell whose key it names. */
+interface Overlay {
+	id: string;
+	cell: string;
+	node: ReactNode;
+}
+
 /**
  * A scene laid out by its StretchGrid: one cell per rectangle of the art,
- * with `overlay` drawn inside the cell whose key it names.
+ * with each overlay drawn inside its own cell, in list order.
  */
 function Scene({
 	scene,
 	attribute,
-	overlay,
+	overlays,
 }: {
 	scene: { style: CSSProperties; cells: GridCell[] };
 	attribute: "data-room-grid" | "data-door-grid";
-	overlay: { key: string; node: ReactNode } | null;
+	overlays: ReadonlyArray<Overlay>;
 }) {
 	return (
 		<div data-grid="" {...{ [attribute]: "" }} style={scene.style}>
 			{scene.cells.map((cell) => (
 				<div key={cell.key} data-grid-cell="" style={cell.style}>
-					{overlay?.key === cell.key ? overlay.node : null}
+					{overlays
+						.filter((overlay) => overlay.cell === cell.key)
+						.map((overlay) => (
+							<Fragment key={overlay.id}>{overlay.node}</Fragment>
+						))}
 				</div>
 			))}
 		</div>
 	);
 }
+
+const DOOR_OVERLAYS: ReadonlyArray<Overlay> = LEAF_PLACE
+	? [
+			{
+				id: "leaf",
+				cell: LEAF_PLACE.key,
+				node: (
+					<div data-door-way="" style={DOORWAY_STYLE}>
+						<div data-door-leaf="">
+							<div data-door-shade="" />
+						</div>
+					</div>
+				),
+			},
+		]
+	: [];
 
 export interface RoomProps {
 	/**
@@ -98,8 +134,9 @@ export interface RoomProps {
 }
 
 /**
- * The homepage: the wall, the flights past its window, and — on the first
- * visit of a session — the door the visitor walks in through.
+ * The homepage: the wall, the desk under its window, the flights past the
+ * window, and — on the first visit of a session — the door the visitor
+ * walks in through.
  *
  * Both scenes fill the screen with nothing cropped (see StretchGrid in
  * src/config/room.ts): ceiling, floor and both side walls always show.
@@ -119,6 +156,33 @@ export function Room({ active }: RoomProps) {
 	useDoorIntro(roomRef);
 	useFlights(videoRef, active && reducedMotion === false);
 
+	const wallOverlays: Overlay[] = [];
+	if (FLIGHT_PLACE) {
+		wallOverlays.push({
+			id: "flight",
+			cell: FLIGHT_PLACE.key,
+			node: (
+				<video
+					ref={videoRef}
+					data-room-flight=""
+					style={FLIGHT_PLACE.style}
+					muted
+					playsInline
+					preload="none"
+					disablePictureInPicture
+					disableRemotePlayback
+				/>
+			),
+		});
+	}
+	if (DESK_PLACE) {
+		wallOverlays.push({
+			id: "desk",
+			cell: DESK_PLACE.key,
+			node: <div data-room-desk="" style={DESK_PLACE.style} />,
+		});
+	}
+
 	return (
 		<div ref={roomRef} data-room="" aria-hidden="true" style={ROOM_STYLE}>
 			{/* What the door intro scales on the walk in. */}
@@ -126,41 +190,14 @@ export function Room({ active }: RoomProps) {
 				<Scene
 					scene={WALL_SCENE}
 					attribute="data-room-grid"
-					overlay={
-						FLIGHT_PLACE && {
-							key: FLIGHT_PLACE.key,
-							node: (
-								<video
-									ref={videoRef}
-									data-room-flight=""
-									style={FLIGHT_PLACE.style}
-									muted
-									playsInline
-									preload="none"
-									disablePictureInPicture
-									disableRemotePlayback
-								/>
-							),
-						}
-					}
+					overlays={wallOverlays}
 				/>
 			</div>
 			<div data-door="">
 				<Scene
 					scene={DOOR_SCENE}
 					attribute="data-door-grid"
-					overlay={
-						LEAF_PLACE && {
-							key: LEAF_PLACE.key,
-							node: (
-								<div data-door-way="" style={DOORWAY_STYLE}>
-									<div data-door-leaf="">
-										<div data-door-shade="" />
-									</div>
-								</div>
-							),
-						}
-					}
+					overlays={DOOR_OVERLAYS}
 				/>
 			</div>
 		</div>
