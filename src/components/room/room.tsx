@@ -6,6 +6,7 @@ import {
 	deskBox,
 	flightBox,
 	movedWindowRect,
+	pileBox,
 	ROOM_ART,
 	ROOM_FLIGHTS,
 	ROOM_GRID,
@@ -32,6 +33,7 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ROOM_STYLE = {
 	"--room-image": `url('${ROOM_ART.wall}')`,
 	"--desk-image": `url('${ROOM_ART.desk}')`,
+	"--pile-image": `url('${ROOM_ART.pile}')`,
 	"--door-image": `url('${ROOM_ART.door}')`,
 	"--door-leaf-image": `url('${ROOM_ART.doorLeaf}')`,
 	"--flight-fade-in": `${ROOM_FLIGHTS.fadeIn * 1000}ms`,
@@ -60,6 +62,9 @@ const FLIGHT_PLACE = placeInCell(ROOM_GRID, movedWindowRect(flightBox()));
 
 /** The desk's box, under the window. */
 const DESK_PLACE = placeInCell(ROOM_GRID, deskBox());
+
+/** The sports pile's box, in the bottom right corner. */
+const PILE_PLACE = placeInCell(ROOM_GRID, pileBox());
 
 /** The door leaf's box in its frame, and the depth of the space it turns in. */
 const LEAF_PLACE = placeInCell(DOOR_GRID, DOOR_LEAF);
@@ -134,8 +139,8 @@ export interface RoomProps {
 }
 
 /**
- * The homepage: the wall, the desk under its window, the flights past the
- * window, and — on the first visit of a session — the door the visitor
+ * The homepage: the wall, the desk under its window, the sports pile in the
+ * corner, the flights past the window, and — on the first visit of a session — the door the visitor
  * walks in through.
  *
  * Both scenes fill the screen with nothing cropped (see StretchGrid in
@@ -180,6 +185,13 @@ export function Room({ active }: RoomProps) {
 			id: "desk",
 			cell: DESK_PLACE.key,
 			node: <div data-room-desk="" style={DESK_PLACE.style} />,
+		});
+	}
+	if (PILE_PLACE) {
+		wallOverlays.push({
+			id: "pile",
+			cell: PILE_PLACE.key,
+			node: <div data-room-pile="" style={PILE_PLACE.style} />,
 		});
 	}
 

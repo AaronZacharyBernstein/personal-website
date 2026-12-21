@@ -6,11 +6,14 @@
  *
  *   desk.png           -> desk.webp, trimmed to the desk and sized for the
  *                         wall (ROOM_DESK)
+ *   sports-pile.png    -> sports-pile.webp, the same for the pile in the
+ *                         corner (ROOM_PILE)
  *   wall.png           -> wall.webp: the view through the window cleaned
  *                         up (ROOM_WINDOW_CLEANUP), the window moved up and
  *                         shrunk (ROOM_WINDOW_MOVE), the floor deepened
- *                         (ROOM_FLOOR) and the desk's shadows painted in
- *                         (ROOM_DESK_SHADOW)
+ *                         (ROOM_FLOOR) and the desk's and the pile's
+ *                         shadows painted in (ROOM_DESK_SHADOW,
+ *                         ROOM_PILE_SHADOW)
  *   door.png           -> door.webp (the leaf cut out, a hole left behind)
  *                         door-leaf.webp (the leaf alone)
  *   Window-Flight.mp4  -> window-flight.mp4, cropped to the window's glass
@@ -48,11 +51,15 @@ import {
 	flightCrop,
 	floorLineY,
 	movedWindowRect,
+	PILE_SOURCE,
+	pileBox,
 	ROOM_ART,
 	ROOM_DESK,
 	ROOM_DESK_SHADOW,
 	ROOM_FLOOR,
 	ROOM_GRID,
+	ROOM_PILE,
+	ROOM_PILE_SHADOW,
 	ROOM_SOURCE_PIXELS,
 	ROOM_WALL_PATCH,
 	ROOM_WINDOW_ART,
@@ -70,6 +77,7 @@ const SOURCES = {
 	wall: `${sourceDir}wall.png`,
 	door: `${sourceDir}door.png`,
 	desk: `${sourceDir}desk.png`,
+	pile: `${sourceDir}sports-pile.png`,
 	flight: `${sourceDir}Window-Flight.mp4`,
 };
 
@@ -80,6 +88,7 @@ const SOURCES = {
 const WALL_WEBP_QUALITY = 85;
 const DOOR_WEBP_QUALITY = 88;
 const DESK_WEBP_QUALITY = 88;
+const PILE_WEBP_QUALITY = 88;
 /** The hole's edge must stay hard: it is where the leaf meets the frame. */
 const DOOR_ALPHA_QUALITY = 100;
 /** 0..6, encode time only. This runs by hand, so take the slowest. */
@@ -370,27 +379,37 @@ async function deepenFloor(
 	]);
 }
 
+/** How far the pile's shadow on the wall is moved, in whole wall pixels. */
+function pileShadowOffset(): number {
+	return Math.round(
+		pileBox().width * WALL_WIDTH * ROOM_PILE_SHADOW.wallOffset,
+	);
+}
+
 /** "rgb(r g b)" from a 0..1 multiply tint. */
 function tintColour(tint: ReadonlyArray<number>): string {
 	return `rgb(${tint.map((value) => Math.round(value * 255)).join(",")})`;
 }
 
 /**
- * The desk's shadows as a multiply layer over the built wall: RGB, 255
- * where the wall is left as it is.
+ * Paints a thing's outline into `factors` as its shadow on the wall: moved
+ * down and right by `offset` wall pixels, ending at the floor's line.
  */
-async function deskShadows(): Promise<Buffer> {
-	const factors = Buffer.alloc(WALL_WIDTH * WALL_HEIGHT * 3, 255);
-
-	// On the wall: the desk's outline, moved, down to the floor's line.
-	const box = pixelRect(deskBox(), WALL_WIDTH, WALL_HEIGHT);
-	const outline = await sharp(SOURCES.desk)
-		.extract(pixelRect(DESK_SOURCE.box, ROOM_SOURCE_PIXELS.desk.width, ROOM_SOURCE_PIXELS.desk.height))
+async function castOnWall(
+	factors: Buffer,
+	source: string,
+	trim: ReturnType<typeof pixelRect>,
+	rect: ArtRect,
+	offset: number,
+): Promise<void> {
+	const box = pixelRect(rect, WALL_WIDTH, WALL_HEIGHT);
+	const outline = await sharp(source)
+		.extract(trim)
 		.resize(box.width, box.height, { fit: "fill", kernel: "lanczos3" })
 		.ensureAlpha()
 		.raw()
 		.toBuffer({ resolveWithObject: true });
-	const { offset, tint } = ROOM_DESK_SHADOW.wall;
+	const { tint } = ROOM_DESK_SHADOW.wall;
 	const floorLine = Math.round((ROOM_FLOOR.line - ROOM_FLOOR.deepen) * WALL_HEIGHT);
 	for (let y = 0; y < box.height; y++) {
 		const wallY = box.top + offset + y;
@@ -407,6 +426,29 @@ async function deskShadows(): Promise<Buffer> {
 			}
 		}
 	}
+}
+
+/**
+ * The desk's and the pile's shadows as a multiply layer over the built
+ * wall: RGB, 255 where the wall is left as it is.
+ */
+async function roomShadows(): Promise<Buffer> {
+	const factors = Buffer.alloc(WALL_WIDTH * WALL_HEIGHT * 3, 255);
+	const sizes = ROOM_SOURCE_PIXELS;
+	await castOnWall(
+		factors,
+		SOURCES.desk,
+		pixelRect(DESK_SOURCE.box, sizes.desk.width, sizes.desk.height),
+		deskBox(),
+		ROOM_DESK_SHADOW.wall.offset,
+	);
+	await castOnWall(
+		factors,
+		SOURCES.pile,
+		pixelRect(PILE_SOURCE.box, sizes.pile.width, sizes.pile.height),
+		pileBox(),
+		pileShadowOffset(),
+	);
 
 	// On the floor: the shade under the desk and a shadow under every foot.
 	const { floor, feet } = ROOM_DESK_SHADOW;
@@ -420,14 +462,31 @@ async function deskShadows(): Promise<Buffer> {
 	const frontY = front[0].y;
 	const ellipse = (at: { x: number; y: number }, width: number) =>
 		`<ellipse cx="${at.x}" cy="${at.y}" rx="${width}" ry="${feet.height}" fill="${tintColour(feet.tint)}" filter="url(#feet)"/>`;
+
+	// The same for the pile: one shade, and a shadow under each thing in it.
+	const pile = pileBox();
+	const pileWidth = pile.width * WALL_WIDTH;
+	const { floor: pileFloor, contact } = ROOM_PILE_SHADOW;
+	const pileContacts = PILE_SOURCE.contacts.map((at) => ({
+		x: (pile.x + ((at.x - PILE_SOURCE.box.x) / PILE_SOURCE.box.width) * pile.width) * WALL_WIDTH,
+		y: (pile.y + ((at.y - PILE_SOURCE.box.y) / PILE_SOURCE.box.height) * pile.height) * WALL_HEIGHT,
+		halfWidth: (at.halfWidth / PILE_SOURCE.box.width) * pileWidth,
+	}));
+	const pileFloorY =
+		pileContacts.reduce((sum, at) => sum + at.y, 0) / pileContacts.length;
+	const pileSvg = `<ellipse cx="${pile.x * WALL_WIDTH + pileWidth * (0.5 + pileFloor.shift)}" cy="${pileFloorY}" rx="${pileWidth / 2}" ry="${pileWidth * pileFloor.height}" fill="${tintColour(floor.tint)}" filter="url(#pile-floor)"/>
+${pileContacts.map((at) => `<ellipse cx="${at.x}" cy="${at.y}" rx="${at.halfWidth}" ry="${pileWidth * contact.height}" fill="${tintColour(feet.tint)}" filter="url(#pile-contact)"/>`).join("")}`;
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WALL_WIDTH}" height="${WALL_HEIGHT}">
 <defs>
 <filter id="floor"><feGaussianBlur stdDeviation="${floor.blur}"/></filter>
 <filter id="feet"><feGaussianBlur stdDeviation="${feet.blur}"/></filter>
+<filter id="pile-floor" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="${pileWidth * pileFloor.blur}"/></filter>
+<filter id="pile-contact" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="${pileWidth * contact.blur}"/></filter>
 </defs>
 <polygon points="${back[0].x + floor.shiftBack},${backY} ${back[1].x + floor.shiftBack},${backY} ${front[1].x + floor.shiftFront},${frontY} ${front[0].x + floor.shiftFront},${frontY}" fill="${tintColour(floor.tint)}" filter="url(#floor)"/>
 ${back.map((at) => ellipse(at, feet.back)).join("")}
 ${front.map((at) => ellipse(at, feet.front)).join("")}
+${pileSvg}
 </svg>`;
 	const onFloor = await sharp(Buffer.from(svg))
 		.flatten({ background: "#ffffff" })
@@ -469,6 +528,25 @@ if (!fixedCellFor(ROOM_GRID, deskWithShadow)) {
 	failures.push(
 		"the desk (with its shadow) is not inside a single fixed cell of ROOM_GRID.",
 	);
+}
+const pile = pileBox();
+const pileReach = ROOM_PILE_SHADOW.floor;
+// Its floor shade reaches past it on the right: half its width plus the
+// nudge, fading out over about three blurs.
+const pileWithShadow = {
+	...pile,
+	width: pile.width * (1 + pileReach.shift + 3 * pileReach.blur),
+};
+if (!fixedCellFor(ROOM_GRID, pileWithShadow)) {
+	failures.push(
+		"the sports pile (with its shadow) is not inside a single fixed cell of ROOM_GRID: widen its last column.",
+	);
+}
+if (
+	ROOM_PILE.bottom * WALL_HEIGHT > WALL_HEIGHT - FEET_CLEARANCE ||
+	ROOM_PILE.bottom < floorLineY()
+) {
+	failures.push("ROOM_PILE.bottom is not on the floor's boards.");
 }
 const windowBottom = windowCutMovedRect.y + windowCutMovedRect.height;
 if (desk.y < windowBottom - (WINDOW_MARGIN * ROOM_WINDOW_MOVE.scale) / WALL_HEIGHT) {
@@ -544,7 +622,55 @@ await sharp(SOURCES.desk)
 }
 
 // ---------------------------------------------------------------------------
-// 2. The wall.
+// 2. The sports pile, the same way.
+// ---------------------------------------------------------------------------
+
+const pileSource = await sharp(SOURCES.pile)
+	.ensureAlpha()
+	.raw()
+	.toBuffer({ resolveWithObject: true });
+checkSize("sports-pile.png", pileSource.info, ROOM_SOURCE_PIXELS.pile);
+const pileTrim = pixelRect(
+	PILE_SOURCE.box,
+	ROOM_SOURCE_PIXELS.pile.width,
+	ROOM_SOURCE_PIXELS.pile.height,
+);
+const pileFound = alphaBox(
+	pileSource.data,
+	pileSource.info.width,
+	pileSource.info.height,
+	pileSource.info.channels,
+	DESK_ALPHA_THRESHOLD,
+);
+if (
+	pileFound.left !== pileTrim.left ||
+	pileFound.top !== pileTrim.top ||
+	pileFound.width !== pileTrim.width ||
+	pileFound.height !== pileTrim.height
+) {
+	failures.push(
+		`sports-pile.png's pile fills ${pileFound.width}x${pileFound.height} at ${pileFound.left},${pileFound.top}, but PILE_SOURCE.box says ${pileTrim.width}x${pileTrim.height} at ${pileTrim.left},${pileTrim.top}: re-measure PILE_SOURCE in src/config/room.ts.`,
+	);
+}
+const pileOut = {
+	width: Math.round(pile.width * WALL_WIDTH * ROOM_PILE.density),
+	height: Math.round(pile.height * WALL_HEIGHT * ROOM_PILE.density),
+};
+await sharp(SOURCES.pile)
+	.extract(pileTrim)
+	.resize(pileOut.width, pileOut.height, { fit: "fill", kernel: "lanczos3" })
+	.webp({ quality: PILE_WEBP_QUALITY, alphaQuality: 100, effort: WEBP_EFFORT })
+	.toFile(outPath(ROOM_ART.pile));
+{
+	const box = pixelRect(pile, WALL_WIDTH, WALL_HEIGHT);
+	report.push([
+		ROOM_ART.pile,
+		`${formatKilobytes(statSync(outPath(ROOM_ART.pile)).size)} (${pileOut.width}x${pileOut.height}, drawn ${box.width}x${box.height} at ${box.left},${box.top} of the wall)`,
+	]);
+}
+
+// ---------------------------------------------------------------------------
+// 3. The wall.
 // ---------------------------------------------------------------------------
 
 const wall = sharp(SOURCES.wall);
@@ -597,7 +723,7 @@ if (hasFfmpeg) {
 	const channels = cleaned.info.channels;
 	let pixels = await moveWindow(cleaned.data, channels);
 	pixels = await deepenFloor(pixels, channels);
-	const shadows = await deskShadows();
+	const shadows = await roomShadows();
 	for (let i = 0, j = 0; j < shadows.length; i += channels, j += 3) {
 		for (let c = 0; c < 3; c++) {
 			pixels[i + c] = Math.round((pixels[i + c] * shadows[j + c]) / 255);
@@ -611,7 +737,7 @@ if (hasFfmpeg) {
 		.toFile(outPath(ROOM_ART.wall));
 	report.push([
 		ROOM_ART.wall,
-		`${formatKilobytes(statSync(outPath(ROOM_ART.wall)).size)} (window cleaned: ${ROOM_WINDOW_CLEANUP || "none"}; moved to ${Math.round(ROOM_WINDOW_MOVE.scale * 100)}% at y ${Math.round(ROOM_WINDOW_MOVE.top * WALL_HEIGHT)}; floor ${Math.round(ROOM_FLOOR.deepen * WALL_HEIGHT)}px deeper; desk shadows)`,
+		`${formatKilobytes(statSync(outPath(ROOM_ART.wall)).size)} (window cleaned: ${ROOM_WINDOW_CLEANUP || "none"}; moved to ${Math.round(ROOM_WINDOW_MOVE.scale * 100)}% at y ${Math.round(ROOM_WINDOW_MOVE.top * WALL_HEIGHT)}; floor ${Math.round(ROOM_FLOOR.deepen * WALL_HEIGHT)}px deeper; desk and pile shadows)`,
 	]);
 
 	// The page lays the clip where movedWindowRect puts the glass; the wall
@@ -645,7 +771,7 @@ if (hasFfmpeg) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. The door: the leaf on its own, and the rest with a hole where it was.
+// 4. The door: the leaf on its own, and the rest with a hole where it was.
 // ---------------------------------------------------------------------------
 
 const door = await sharp(SOURCES.door)
@@ -697,7 +823,7 @@ report.push([
 ]);
 
 // ---------------------------------------------------------------------------
-// 4. The flight.
+// 5. The flight.
 // ---------------------------------------------------------------------------
 
 if (failures.length === 0) {
