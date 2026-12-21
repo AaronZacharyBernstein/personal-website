@@ -21,6 +21,9 @@ export const BOARD_STYLE = {
 	"--nav-toggle-top": "max(0.125rem, calc((var(--frame-top) - 2.5rem) / 2))",
 	"--nav-toggle-right":
 		"max(0.125rem, calc((var(--frame-right) - 2.5rem) / 2))",
+	// The nav's popover opens just inside the frame's top-right corner.
+	"--nav-popover-top": "calc(var(--frame-top) + 0.5rem)",
+	"--nav-popover-right": "calc(var(--frame-right) + 0.5rem)",
 	"--intro-board-fade": `${INTRO.boardFade * 1000}ms`,
 	"--intro-failsafe": `${INTRO.failsafeMs}ms`,
 } as CSSProperties;

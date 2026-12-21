@@ -6,8 +6,8 @@ import {
 	Scripts,
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
-import { INTRO_BOOT } from "#/components/scene/intro-boot";
-import { DESKTOP_MEDIA_QUERY, SCENE_BOARD_ART } from "#/config/scene";
+import { ROOM_INTRO_BOOT } from "#/components/room/intro-boot";
+import { ROOM_ART } from "#/config/room";
 import { SITE_TITLE } from "#/content/site";
 import appCss from "../styles.css?url";
 
@@ -30,17 +30,17 @@ export const Route = createRootRoute({
 				rel: "stylesheet",
 				href: appCss,
 			},
-			// The board's frame and cork are CSS images, so the browser only
-			// learns of them once the stylesheet is parsed. Preloading starts
-			// both fetches straight off the HTML — the board is the first thing
-			// the intro shows, and the two should arrive together. Media-scoped
-			// like the rules that paint them, so a phone never downloads them.
-			...[SCENE_BOARD_ART.frame, SCENE_BOARD_ART.cork].map((href) => ({
+			// The wall is a CSS image, so the browser only learns of it once
+			// the stylesheet is parsed. Preloading starts the fetch straight
+			// off the HTML: it is the page's largest paint at every width.
+			// (The door is not preloaded: only a first visit draws it, and the
+			// head script decides that after this HTML is already written.)
+			{
 				rel: "preload",
 				as: "image",
-				href,
-				media: DESKTOP_MEDIA_QUERY,
-			})),
+				href: ROOM_ART.wall,
+				fetchPriority: "high",
+			},
 		],
 	}),
 	shellComponent: RootDocument,
@@ -48,14 +48,15 @@ export const Route = createRootRoute({
 
 function RootDocument({ children }: { children: React.ReactNode }) {
 	return (
-		// suppressHydrationWarning: the intro's head script may add classes to
+		// suppressHydrationWarning: the door intro's head script may add classes to
 		// this element before React hydrates it. React never renders a class
 		// here and never reads those, so the difference is deliberate; the
 		// flag covers this element's own attributes only.
 		<html lang="en" suppressHydrationWarning>
 			<head>
-				{/* Runs before first paint and removes itself. See intro-boot.ts. */}
-				<ScriptOnce>{INTRO_BOOT}</ScriptOnce>
+				{/* Runs before first paint and removes itself. See
+				    components/room/intro-boot.ts. */}
+				<ScriptOnce>{ROOM_INTRO_BOOT}</ScriptOnce>
 				<HeadContent />
 			</head>
 			{/* suppressHydrationWarning: browser extensions (Grammarly and the
