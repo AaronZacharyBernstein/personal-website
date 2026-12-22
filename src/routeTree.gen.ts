@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as SceneRouteImport } from './routes/_scene'
 import { Route as SceneIndexRouteImport } from './routes/_scene.index'
 import { Route as SceneEducationRouteImport } from './routes/_scene.education'
+import { Route as SceneGamesRouteImport } from './routes/_scene.games'
 import { Route as SceneGithubRouteImport } from './routes/_scene.github'
 import { Route as SceneLinksRouteImport } from './routes/_scene.links'
 import { Route as SceneProjectsRouteImport } from './routes/_scene.projects'
@@ -30,6 +31,11 @@ const SceneIndexRoute = SceneIndexRouteImport.update({
 const SceneEducationRoute = SceneEducationRouteImport.update({
   id: '/education',
   path: '/education',
+  getParentRoute: () => SceneRoute,
+} as any)
+const SceneGamesRoute = SceneGamesRouteImport.update({
+  id: '/games',
+  path: '/games',
   getParentRoute: () => SceneRoute,
 } as any)
 const SceneGithubRoute = SceneGithubRouteImport.update({
@@ -61,6 +67,7 @@ const SceneTimelineRoute = SceneTimelineRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof SceneIndexRoute
   '/education': typeof SceneEducationRoute
+  '/games': typeof SceneGamesRoute
   '/github': typeof SceneGithubRoute
   '/links': typeof SceneLinksRoute
   '/projects': typeof SceneProjectsRoute
@@ -69,6 +76,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/education': typeof SceneEducationRoute
+  '/games': typeof SceneGamesRoute
   '/github': typeof SceneGithubRoute
   '/links': typeof SceneLinksRoute
   '/projects': typeof SceneProjectsRoute
@@ -80,6 +88,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_scene': typeof SceneRouteWithChildren
   '/_scene/education': typeof SceneEducationRoute
+  '/_scene/games': typeof SceneGamesRoute
   '/_scene/github': typeof SceneGithubRoute
   '/_scene/links': typeof SceneLinksRoute
   '/_scene/projects': typeof SceneProjectsRoute
@@ -92,6 +101,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/education'
+    | '/games'
     | '/github'
     | '/links'
     | '/projects'
@@ -100,6 +110,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/education'
+    | '/games'
     | '/github'
     | '/links'
     | '/projects'
@@ -110,6 +121,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_scene'
     | '/_scene/education'
+    | '/_scene/games'
     | '/_scene/github'
     | '/_scene/links'
     | '/_scene/projects'
@@ -143,6 +155,13 @@ declare module '@tanstack/react-router' {
       path: '/education'
       fullPath: '/education'
       preLoaderRoute: typeof SceneEducationRouteImport
+      parentRoute: typeof SceneRoute
+    }
+    '/_scene/games': {
+      id: '/_scene/games'
+      path: '/games'
+      fullPath: '/games'
+      preLoaderRoute: typeof SceneGamesRouteImport
       parentRoute: typeof SceneRoute
     }
     '/_scene/github': {
@@ -185,6 +204,7 @@ declare module '@tanstack/react-router' {
 
 interface SceneRouteChildren {
   SceneEducationRoute: typeof SceneEducationRoute
+  SceneGamesRoute: typeof SceneGamesRoute
   SceneGithubRoute: typeof SceneGithubRoute
   SceneLinksRoute: typeof SceneLinksRoute
   SceneProjectsRoute: typeof SceneProjectsRoute
@@ -195,6 +215,7 @@ interface SceneRouteChildren {
 
 const SceneRouteChildren: SceneRouteChildren = {
   SceneEducationRoute: SceneEducationRoute,
+  SceneGamesRoute: SceneGamesRoute,
   SceneGithubRoute: SceneGithubRoute,
   SceneLinksRoute: SceneLinksRoute,
   SceneProjectsRoute: SceneProjectsRoute,

@@ -35,7 +35,7 @@
 	},
 	"overrides": [
 		{
-			"includes": ["**/src/config/scene.ts"],
+			"includes": ["**/src/config/scene.ts", "**/src/config/room.ts"],
 			"linter": {
 				"rules": {
 					"suspicious": {

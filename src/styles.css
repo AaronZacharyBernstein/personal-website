@@ -2,6 +2,8 @@
 
 @import 'tw-animate-css';
 
+@import './components/games/games.css';
+
 @custom-variant dark (&:is(.dark *));
 
 /*
@@ -505,13 +507,40 @@ body,
   pointer-events: none;
 }
 
-/* The sports pile in the corner: the same, and also not clickable (yet). */
+/*
+ * The sports pile in the corner. The link over it (only its clip-path shape
+ * takes the pointer) opens the games window; the art itself is drawn by the
+ * box after it, which rises with a thin outline on hover or keyboard focus.
+ */
+[data-room-item] {
+  position: absolute;
+  z-index: 1;
+  outline: none;
+}
+
 [data-room-pile] {
   position: absolute;
   background-image: var(--pile-image);
   background-repeat: no-repeat;
   background-size: 100% 100%;
   pointer-events: none;
+}
+
+[data-room-item]:is(:hover, :focus-visible) + [data-room-pile] {
+  filter: drop-shadow(var(--pile-outline) 0 0 var(--pile-outline-color))
+    drop-shadow(calc(-1 * var(--pile-outline)) 0 0 var(--pile-outline-color))
+    drop-shadow(0 var(--pile-outline) 0 var(--pile-outline-color))
+    drop-shadow(0 calc(-1 * var(--pile-outline)) 0 var(--pile-outline-color));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-room-pile] {
+    transition: transform var(--pile-duration) ease-out;
+  }
+
+  [data-room-item]:is(:hover, :focus-visible) + [data-room-pile] {
+    transform: translateY(var(--pile-lift));
+  }
 }
 
 /*

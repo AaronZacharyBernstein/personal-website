@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { type CSSProperties, Fragment, type ReactNode, useRef } from "react";
 import {
 	DOOR_GRID,
@@ -6,10 +7,12 @@ import {
 	deskBox,
 	flightBox,
 	movedWindowRect,
+	PILE_HIT_SHAPE,
 	pileBox,
 	ROOM_ART,
 	ROOM_FLIGHTS,
 	ROOM_GRID,
+	ROOM_PILE_HOVER,
 	ROOM_SOURCE_PIXELS,
 } from "#/config/room";
 import { useMediaQuery } from "#/hooks/use-media-query";
@@ -34,6 +37,10 @@ const ROOM_STYLE = {
 	"--room-image": `url('${ROOM_ART.wall}')`,
 	"--desk-image": `url('${ROOM_ART.desk}')`,
 	"--pile-image": `url('${ROOM_ART.pile}')`,
+	"--pile-lift": `${ROOM_PILE_HOVER.lift * -100}%`,
+	"--pile-outline": `${ROOM_PILE_HOVER.outline}px`,
+	"--pile-outline-color": ROOM_PILE_HOVER.color,
+	"--pile-duration": `${ROOM_PILE_HOVER.duration}ms`,
 	"--door-image": `url('${ROOM_ART.door}')`,
 	"--door-leaf-image": `url('${ROOM_ART.doorLeaf}')`,
 	"--flight-fade-in": `${ROOM_FLIGHTS.fadeIn * 1000}ms`,
@@ -65,6 +72,10 @@ const DESK_PLACE = placeInCell(ROOM_GRID, deskBox());
 
 /** The sports pile's box, in the bottom right corner. */
 const PILE_PLACE = placeInCell(ROOM_GRID, pileBox());
+const PILE_HIT_STYLE: CSSProperties = {
+	...PILE_PLACE?.style,
+	clipPath: `polygon(${PILE_HIT_SHAPE.map(([x, y]) => `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`).join(", ")})`,
+};
 
 /** The door leaf's box in its frame, and the depth of the space it turns in. */
 const LEAF_PLACE = placeInCell(DOOR_GRID, DOOR_LEAF);
@@ -146,8 +157,9 @@ export interface RoomProps {
  * Both scenes fill the screen with nothing cropped (see StretchGrid in
  * src/config/room.ts): ceiling, floor and both side walls always show.
  *
- * Purely visual, so aria-hidden; the page's heading and navigation live in
- * the layout. Rendered identically on the server and the client: nothing
+ * All CSS art, so there is nothing here for a screen reader but the links
+ * on the clickable things; the page's heading and navigation live in the
+ * layout. Rendered identically on the server and the client: nothing
  * here reads the viewport. The door is always in the markup and drawn only
  * while the head script's class is on <html>; the flights start after
  * hydration and never touch what React renders (they set one data
@@ -167,9 +179,11 @@ export function Room({ active }: RoomProps) {
 			id: "flight",
 			cell: FLIGHT_PLACE.key,
 			node: (
+				// biome-ignore lint/a11y/noAriaHiddenOnFocusable: no controls, so not focusable
 				<video
 					ref={videoRef}
 					data-room-flight=""
+					aria-hidden="true"
 					style={FLIGHT_PLACE.style}
 					muted
 					playsInline
@@ -191,12 +205,24 @@ export function Room({ active }: RoomProps) {
 		wallOverlays.push({
 			id: "pile",
 			cell: PILE_PLACE.key,
-			node: <div data-room-pile="" style={PILE_PLACE.style} />,
+			// The link is an invisible shape that stays put, so the art lifting
+			// away from the pointer can never make the hover flicker.
+			node: (
+				<>
+					<Link
+						to="/games"
+						data-room-item=""
+						aria-label="Games I've been to"
+						style={PILE_HIT_STYLE}
+					/>
+					<div data-room-pile="" style={PILE_PLACE.style} />
+				</>
+			),
 		});
 	}
 
 	return (
-		<div ref={roomRef} data-room="" aria-hidden="true" style={ROOM_STYLE}>
+		<div ref={roomRef} data-room="" style={ROOM_STYLE}>
 			{/* What the door intro scales on the walk in. */}
 			<div data-room-scene="">
 				<Scene
