@@ -512,8 +512,8 @@ export const PILE_SOURCE = {
 } as const;
 
 /**
- * The pile on the floor in the bottom right corner. Decoration only: not
- * clickable (yet). Making it much bigger needs a wider last column in
+ * The pile on the floor in the bottom right corner. It opens the games
+ * window (/games). Making it much bigger needs a wider last column in
  * ROOM_GRID; the build says so if it does.
  */
 export const ROOM_PILE = {
@@ -542,6 +542,75 @@ export function pileBox(): ArtRect {
 		height,
 	};
 }
+
+/** What the pile does under the pointer: rises a little, thinly outlined. */
+export const ROOM_PILE_HOVER = {
+	/** How far it rises, as a fraction of its own height. */
+	lift: 0.025,
+	/** The outline's thickness in CSS pixels, and its colour. */
+	outline: 1.5,
+	color: "#fffaf0",
+	/** Milliseconds. */
+	duration: 150,
+} as const;
+
+/**
+ * The pile's clickable shape, in its own box (0..1), a little outside the
+ * art: the empty wall beside the stick does not react.
+ */
+// biome-ignore format: a traced outline
+export const PILE_HIT_SHAPE: ReadonlyArray<readonly [number, number]> = [
+	[0.527, 0.000],
+	[0.527, 0.042],
+	[0.518, 0.083],
+	[0.508, 0.125],
+	[0.498, 0.167],
+	[0.486, 0.208],
+	[0.476, 0.250],
+	[0.464, 0.292],
+	[0.452, 0.333],
+	[0.440, 0.375],
+	[0.429, 0.417],
+	[0.417, 0.458],
+	[0.405, 0.500],
+	[0.393, 0.542],
+	[0.381, 0.583],
+	[0.332, 0.625],
+	[0.184, 0.667],
+	[0.128, 0.708],
+	[0.101, 0.750],
+	[0.093, 0.792],
+	[0.093, 0.833],
+	[0.105, 0.875],
+	[0.000, 0.917],
+	[0.000, 0.958],
+	[0.000, 1.000],
+	[0.846, 1.000],
+	[0.949, 0.958],
+	[0.994, 0.917],
+	[1.000, 0.875],
+	[1.000, 0.833],
+	[1.000, 0.792],
+	[0.990, 0.750],
+	[0.937, 0.708],
+	[0.897, 0.667],
+	[0.925, 0.625],
+	[0.929, 0.583],
+	[0.894, 0.542],
+	[0.526, 0.500],
+	[0.538, 0.458],
+	[0.550, 0.417],
+	[0.560, 0.375],
+	[0.571, 0.333],
+	[0.581, 0.292],
+	[0.593, 0.250],
+	[0.605, 0.208],
+	[0.615, 0.167],
+	[0.629, 0.125],
+	[0.639, 0.083],
+	[0.660, 0.042],
+	[0.660, 0.000],
+];
 
 /**
  * The pile's shadows, painted into the wall like the desk's and in the same
@@ -697,7 +766,9 @@ export type RoomNavItem =
  * list on phones) shows exactly these and is not rendered while there are
  * none. The section pages stay live at their URLs either way.
  */
-export const ROOM_NAV_ITEMS: ReadonlyArray<RoomNavItem> = [];
+export const ROOM_NAV_ITEMS: ReadonlyArray<RoomNavItem> = [
+	{ id: "games", label: "Games I've been to", route: "/games" },
+];
 
 /**
  * Desktop: how far the hamburger sits from the screen's top-right corner.

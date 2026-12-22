@@ -78,7 +78,8 @@ export type SectionRoute =
 	| "/timeline"
 	| "/education"
 	| "/github"
-	| "/links";
+	| "/links"
+	| "/games";
 
 export type TackColor = "red" | "yellow" | "green" | "blue";
 export type TackVariant = 1 | 2 | 3;

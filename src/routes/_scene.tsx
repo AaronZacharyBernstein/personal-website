@@ -20,11 +20,11 @@ import {
 	SECTION_NAV_ID,
 	SectionNav,
 } from "#/components/scene/section-nav";
-import { NavOpenContext } from "#/components/section-panel";
 import { ROOM_NAV_INSET, ROOM_NAV_ITEMS } from "#/config/room";
 import { DESKTOP_MEDIA_QUERY, SCENE_SECTION_HOTSPOTS } from "#/config/scene";
 import { SITE_NAME } from "#/content/site";
 import { useMediaQuery } from "#/hooks/use-media-query";
+import { NavOpenContext } from "#/hooks/use-panel-dialog";
 import { cn } from "#/lib/utils.ts";
 
 /**
@@ -35,6 +35,12 @@ import { cn } from "#/lib/utils.ts";
 const CalibrationTool = lazy(
 	() => import("#/components/scene/calibration/calibration-tool"),
 );
+
+/** Every page that opens over the room: the pinboard's and the wall's own. */
+const SECTION_ROUTES: ReadonlyArray<string> = [
+	...SCENE_SECTION_HOTSPOTS.map((hotspot) => hotspot.route),
+	...ROOM_NAV_ITEMS.flatMap((item) => item.route ?? []),
+];
 
 /** Where the nav chrome sits over the room (the toggle is 2.5rem square). */
 const ROOM_CHROME_STYLE = {
@@ -88,14 +94,12 @@ function SceneLayout() {
 	// from the MATCHES, not the pathname string: the router matches routes
 	// case-insensitively, so a cold /Resume load renders the panel — and a
 	// pathname comparison would miss it, leaving the room live behind the
-	// dialog. The section list is still the pinboard's: the pages stay live
-	// at their URLs whether or not the wall links to them yet.
+	// dialog. The pinboard's pages stay live at their URLs whether or not
+	// the wall links to them yet.
 	const sectionOpen = useRouterState({
 		select: (s) =>
 			s.matches.some((match) =>
-				SCENE_SECTION_HOTSPOTS.some(
-					(hotspot) => match.routeId === `/_scene${hotspot.route}`,
-				),
+				SECTION_ROUTES.some((route) => match.routeId === `/_scene${route}`),
 			),
 	});
 	// Client-only chrome only. The room itself never consults this: it
@@ -248,9 +252,7 @@ function SceneLayout() {
 						// toggle must still catch focus.
 						onLinkClick={(route) =>
 							closeNav({
-								refocus: !SCENE_SECTION_HOTSPOTS.some(
-									(hotspot) => hotspot.route === route,
-								),
+								refocus: !SECTION_ROUTES.some((section) => section === route),
 							})
 						}
 						// Belt and braces with the CSS visibility collapse: inert
