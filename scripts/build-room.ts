@@ -5,15 +5,18 @@
  *   npm run build-room
  *
  *   desk.png           -> desk.webp, trimmed to the desk and sized for the
- *                         wall (ROOM_DESK)
+ *                         wall (ROOM_DESK), with the shadow the octocat
+ *                         casts on it painted in (ROOM_OCTOCAT_SHADOW)
+ *   octocat.png        -> octocat.webp, trimmed and sized the same way for
+ *                         its place on the desk (ROOM_OCTOCAT)
  *   sports-pile.png    -> sports-pile.webp, the same for the pile in the
  *                         corner (ROOM_PILE)
  *   wall.png           -> wall.webp: the view through the window cleaned
  *                         up (ROOM_WINDOW_CLEANUP), the window moved up and
  *                         shrunk (ROOM_WINDOW_MOVE), the floor deepened
- *                         (ROOM_FLOOR) and the desk's and the pile's
- *                         shadows painted in (ROOM_DESK_SHADOW,
- *                         ROOM_PILE_SHADOW)
+ *                         (ROOM_FLOOR) and the desk's, the pile's and the
+ *                         octocat's shadows painted in (ROOM_DESK_SHADOW,
+ *                         ROOM_PILE_SHADOW, ROOM_OCTOCAT_SHADOW)
  *   door.png           -> door.webp (the leaf cut out, a hole left behind)
  *                         door-leaf.webp (the leaf alone)
  *   Window-Flight.mp4  -> window-flight.mp4, cropped to the window's glass
@@ -51,6 +54,8 @@ import {
 	flightCrop,
 	floorLineY,
 	movedWindowRect,
+	OCTOCAT_SOURCE,
+	octocatBox,
 	PILE_SOURCE,
 	pileBox,
 	ROOM_ART,
@@ -58,6 +63,8 @@ import {
 	ROOM_DESK_SHADOW,
 	ROOM_FLOOR,
 	ROOM_GRID,
+	ROOM_OCTOCAT,
+	ROOM_OCTOCAT_SHADOW,
 	ROOM_PILE,
 	ROOM_PILE_SHADOW,
 	ROOM_SOURCE_PIXELS,
@@ -78,6 +85,7 @@ const SOURCES = {
 	door: `${sourceDir}door.png`,
 	desk: `${sourceDir}desk.png`,
 	pile: `${sourceDir}sports-pile.png`,
+	octocat: `${sourceDir}octocat.png`,
 	flight: `${sourceDir}Window-Flight.mp4`,
 };
 
@@ -89,6 +97,7 @@ const WALL_WEBP_QUALITY = 85;
 const DOOR_WEBP_QUALITY = 88;
 const DESK_WEBP_QUALITY = 88;
 const PILE_WEBP_QUALITY = 88;
+const OCTOCAT_WEBP_QUALITY = 90;
 /** The hole's edge must stay hard: it is where the leaf meets the frame. */
 const DOOR_ALPHA_QUALITY = 100;
 /** 0..6, encode time only. This runs by hand, so take the slowest. */
@@ -393,7 +402,8 @@ function tintColour(tint: ReadonlyArray<number>): string {
 
 /**
  * Paints a thing's outline into `factors` as its shadow on the wall: moved
- * down and right by `offset` wall pixels, ending at the floor's line.
+ * down and right by `offset` wall pixels, ending at the wall's row `end`
+ * (the floor's line, or the back of whatever it stands on).
  */
 async function castOnWall(
 	factors: Buffer,
@@ -401,6 +411,7 @@ async function castOnWall(
 	trim: ReturnType<typeof pixelRect>,
 	rect: ArtRect,
 	offset: number,
+	end: number,
 ): Promise<void> {
 	const box = pixelRect(rect, WALL_WIDTH, WALL_HEIGHT);
 	const outline = await sharp(source)
@@ -410,10 +421,9 @@ async function castOnWall(
 		.raw()
 		.toBuffer({ resolveWithObject: true });
 	const { tint } = ROOM_DESK_SHADOW.wall;
-	const floorLine = Math.round((ROOM_FLOOR.line - ROOM_FLOOR.deepen) * WALL_HEIGHT);
 	for (let y = 0; y < box.height; y++) {
 		const wallY = box.top + offset + y;
-		if (wallY >= floorLine) {
+		if (wallY >= end) {
 			break;
 		}
 		for (let x = 0; x < box.width; x++) {
@@ -429,18 +439,20 @@ async function castOnWall(
 }
 
 /**
- * The desk's and the pile's shadows as a multiply layer over the built
- * wall: RGB, 255 where the wall is left as it is.
+ * The desk's, the pile's and the octocat's shadows as a multiply layer over
+ * the built wall: RGB, 255 where the wall is left as it is.
  */
 async function roomShadows(): Promise<Buffer> {
 	const factors = Buffer.alloc(WALL_WIDTH * WALL_HEIGHT * 3, 255);
 	const sizes = ROOM_SOURCE_PIXELS;
+	const floorLine = Math.round((ROOM_FLOOR.line - ROOM_FLOOR.deepen) * WALL_HEIGHT);
 	await castOnWall(
 		factors,
 		SOURCES.desk,
 		pixelRect(DESK_SOURCE.box, sizes.desk.width, sizes.desk.height),
 		deskBox(),
 		ROOM_DESK_SHADOW.wall.offset,
+		floorLine,
 	);
 	await castOnWall(
 		factors,
@@ -448,6 +460,16 @@ async function roomShadows(): Promise<Buffer> {
 		pixelRect(PILE_SOURCE.box, sizes.pile.width, sizes.pile.height),
 		pileBox(),
 		pileShadowOffset(),
+		floorLine,
+	);
+	// The desk hides the wall from its back edge down.
+	await castOnWall(
+		factors,
+		SOURCES.octocat,
+		pixelRect(OCTOCAT_SOURCE.box, sizes.octocat.width, sizes.octocat.height),
+		octocatBox(),
+		ROOM_OCTOCAT_SHADOW.wallOffset,
+		Math.round(deskBox().y * WALL_HEIGHT),
 	);
 
 	// On the floor: the shade under the desk and a shadow under every foot.
@@ -501,6 +523,28 @@ ${pileSvg}
 	return factors;
 }
 
+/**
+ * The octocat's shadow on the desktop, as a picture the size of desk.webp
+ * (`width` x `height`) to lay over the desk's own pixels.
+ */
+function octocatDeskShadow(width: number, height: number): Buffer {
+	const { desk: shadow } = ROOM_OCTOCAT_SHADOW;
+	const desk = deskBox();
+	const stand = deskPoint(ROOM_OCTOCAT.stand.x, ROOM_OCTOCAT.stand.y);
+	const perWallPixel = width / (desk.width * WALL_WIDTH);
+	const base =
+		(OCTOCAT_SOURCE.base.width / OCTOCAT_SOURCE.box.width) *
+		octocatBox().width *
+		WALL_WIDTH *
+		perWallPixel;
+	const x = (stand.x - desk.x) * WALL_WIDTH * perWallPixel + base * shadow.shift;
+	const y = (stand.y - desk.y) * WALL_HEIGHT * perWallPixel - base * shadow.rise;
+	return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+<defs><filter id="soft" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="${base * shadow.blur}"/></filter></defs>
+<ellipse cx="${x}" cy="${y}" rx="${(base * shadow.width) / 2}" ry="${(base * shadow.height) / 2}" fill="${shadow.colour}" fill-opacity="${shadow.opacity}" filter="url(#soft)"/>
+</svg>`);
+}
+
 mkdirSync(outPath("/room/"), { recursive: true });
 
 // Overlays ride on one fixed cell of their scene's grid. One that straddled
@@ -547,6 +591,39 @@ if (
 	ROOM_PILE.bottom < floorLineY()
 ) {
 	failures.push("ROOM_PILE.bottom is not on the floor's boards.");
+}
+const octocat = octocatBox();
+const octocatOffset = ROOM_OCTOCAT_SHADOW.wallOffset;
+const octocatWithShadow = {
+	...octocat,
+	width: octocat.width + octocatOffset / WALL_WIDTH,
+	height: octocat.height + octocatOffset / WALL_HEIGHT,
+};
+if (!fixedCellFor(ROOM_GRID, octocatWithShadow)) {
+	failures.push(
+		"the octocat (with its shadow) is not inside a single fixed cell of ROOM_GRID.",
+	);
+}
+if (
+	ROOM_OCTOCAT.stand.y <= DESK_SOURCE.desktop.back ||
+	ROOM_OCTOCAT.stand.y >= DESK_SOURCE.desktop.front
+) {
+	failures.push(
+		"ROOM_OCTOCAT.stand is not on the desktop (DESK_SOURCE.desktop).",
+	);
+}
+// The flight clip is drawn over the glass, so a shadow painted there would
+// vanish while a plane is passing.
+const clipOnWall = movedWindowRect(flightBox());
+const glassClearance = Math.max(
+	(clipOnWall.x - octocatWithShadow.x - octocatWithShadow.width) * WALL_WIDTH,
+	(octocatWithShadow.x - clipOnWall.x - clipOnWall.width) * WALL_WIDTH,
+	(octocatWithShadow.y - clipOnWall.y - clipOnWall.height) * WALL_HEIGHT,
+);
+if (glassClearance < 0) {
+	failures.push(
+		"the octocat or its shadow reaches over the window's glass, where the flight clip plays.",
+	);
 }
 const windowBottom = windowCutMovedRect.y + windowCutMovedRect.height;
 if (desk.y < windowBottom - (WINDOW_MARGIN * ROOM_WINDOW_MOVE.scale) / WALL_HEIGHT) {
@@ -611,6 +688,10 @@ const deskOut = {
 await sharp(SOURCES.desk)
 	.extract(deskTrim)
 	.resize(deskOut.width, deskOut.height, { fit: "fill", kernel: "lanczos3" })
+	// "atop": only where there is desk, leaving its outline as it is.
+	.composite([
+		{ input: octocatDeskShadow(deskOut.width, deskOut.height), blend: "atop" },
+	])
 	.webp({ quality: DESK_WEBP_QUALITY, alphaQuality: 100, effort: WEBP_EFFORT })
 	.toFile(outPath(ROOM_ART.desk));
 {
@@ -670,7 +751,52 @@ await sharp(SOURCES.pile)
 }
 
 // ---------------------------------------------------------------------------
-// 3. The wall.
+// 3. The octocat, the same way.
+// ---------------------------------------------------------------------------
+
+const octocatSource = await sharp(SOURCES.octocat)
+	.ensureAlpha()
+	.raw()
+	.toBuffer({ resolveWithObject: true });
+checkSize("octocat.png", octocatSource.info, ROOM_SOURCE_PIXELS.octocat);
+const octocatTrim = pixelRect(
+	OCTOCAT_SOURCE.box,
+	ROOM_SOURCE_PIXELS.octocat.width,
+	ROOM_SOURCE_PIXELS.octocat.height,
+);
+const octocatFound = alphaBox(
+	octocatSource.data,
+	octocatSource.info.width,
+	octocatSource.info.height,
+	octocatSource.info.channels,
+	DESK_ALPHA_THRESHOLD,
+);
+if (
+	octocatFound.left !== octocatTrim.left ||
+	octocatFound.top !== octocatTrim.top ||
+	octocatFound.width !== octocatTrim.width ||
+	octocatFound.height !== octocatTrim.height
+) {
+	failures.push(
+		`octocat.png's figurine fills ${octocatFound.width}x${octocatFound.height} at ${octocatFound.left},${octocatFound.top}, but OCTOCAT_SOURCE.box says ${octocatTrim.width}x${octocatTrim.height} at ${octocatTrim.left},${octocatTrim.top}: re-measure OCTOCAT_SOURCE in src/config/room.ts.`,
+	);
+}
+const octocatOut = {
+	width: Math.round(octocat.width * WALL_WIDTH * ROOM_OCTOCAT.density),
+	height: Math.round(octocat.height * WALL_HEIGHT * ROOM_OCTOCAT.density),
+};
+await sharp(SOURCES.octocat)
+	.extract(octocatTrim)
+	.resize(octocatOut.width, octocatOut.height, { fit: "fill", kernel: "lanczos3" })
+	.webp({ quality: OCTOCAT_WEBP_QUALITY, alphaQuality: 100, effort: WEBP_EFFORT })
+	.toFile(outPath(ROOM_ART.octocat));
+report.push([
+	ROOM_ART.octocat,
+	`${formatKilobytes(statSync(outPath(ROOM_ART.octocat)).size)} (${octocatOut.width}x${octocatOut.height}, drawn ${(octocat.width * WALL_WIDTH).toFixed(1)}x${(octocat.height * WALL_HEIGHT).toFixed(1)} at ${(octocat.x * WALL_WIDTH).toFixed(1)},${(octocat.y * WALL_HEIGHT).toFixed(1)} of the wall; its shadow ends ${glassClearance.toFixed(1)}px from the flight clip)`,
+]);
+
+// ---------------------------------------------------------------------------
+// 4. The wall.
 // ---------------------------------------------------------------------------
 
 const wall = sharp(SOURCES.wall);
@@ -737,7 +863,7 @@ if (hasFfmpeg) {
 		.toFile(outPath(ROOM_ART.wall));
 	report.push([
 		ROOM_ART.wall,
-		`${formatKilobytes(statSync(outPath(ROOM_ART.wall)).size)} (window cleaned: ${ROOM_WINDOW_CLEANUP || "none"}; moved to ${Math.round(ROOM_WINDOW_MOVE.scale * 100)}% at y ${Math.round(ROOM_WINDOW_MOVE.top * WALL_HEIGHT)}; floor ${Math.round(ROOM_FLOOR.deepen * WALL_HEIGHT)}px deeper; desk and pile shadows)`,
+		`${formatKilobytes(statSync(outPath(ROOM_ART.wall)).size)} (window cleaned: ${ROOM_WINDOW_CLEANUP || "none"}; moved to ${Math.round(ROOM_WINDOW_MOVE.scale * 100)}% at y ${Math.round(ROOM_WINDOW_MOVE.top * WALL_HEIGHT)}; floor ${Math.round(ROOM_FLOOR.deepen * WALL_HEIGHT)}px deeper; desk, pile and octocat shadows)`,
 	]);
 
 	// The page lays the clip where movedWindowRect puts the glass; the wall
@@ -771,7 +897,7 @@ if (hasFfmpeg) {
 }
 
 // ---------------------------------------------------------------------------
-// 4. The door: the leaf on its own, and the rest with a hole where it was.
+// 5. The door: the leaf on its own, and the rest with a hole where it was.
 // ---------------------------------------------------------------------------
 
 const door = await sharp(SOURCES.door)
@@ -823,7 +949,7 @@ report.push([
 ]);
 
 // ---------------------------------------------------------------------------
-// 5. The flight.
+// 6. The flight.
 // ---------------------------------------------------------------------------
 
 if (failures.length === 0) {

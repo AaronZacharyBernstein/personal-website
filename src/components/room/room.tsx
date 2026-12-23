@@ -1,18 +1,21 @@
 import { Link } from "@tanstack/react-router";
 import { type CSSProperties, Fragment, type ReactNode, useRef } from "react";
 import {
+	type ArtRect,
 	DOOR_GRID,
 	DOOR_INTRO,
 	DOOR_LEAF,
 	deskBox,
 	flightBox,
 	movedWindowRect,
+	OCTOCAT_HIT_SHAPE,
+	octocatBox,
 	PILE_HIT_SHAPE,
 	pileBox,
 	ROOM_ART,
 	ROOM_FLIGHTS,
 	ROOM_GRID,
-	ROOM_PILE_HOVER,
+	ROOM_ITEM_HOVER,
 	ROOM_SOURCE_PIXELS,
 } from "#/config/room";
 import { useMediaQuery } from "#/hooks/use-media-query";
@@ -36,11 +39,10 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ROOM_STYLE = {
 	"--room-image": `url('${ROOM_ART.wall}')`,
 	"--desk-image": `url('${ROOM_ART.desk}')`,
-	"--pile-image": `url('${ROOM_ART.pile}')`,
-	"--pile-lift": `${ROOM_PILE_HOVER.lift * -100}%`,
-	"--pile-outline": `${ROOM_PILE_HOVER.outline}px`,
-	"--pile-outline-color": ROOM_PILE_HOVER.color,
-	"--pile-duration": `${ROOM_PILE_HOVER.duration}ms`,
+	"--item-lift": String(ROOM_ITEM_HOVER.lift),
+	"--item-outline": `${ROOM_ITEM_HOVER.outline}px`,
+	"--item-outline-color": ROOM_ITEM_HOVER.color,
+	"--item-duration": `${ROOM_ITEM_HOVER.duration}ms`,
 	"--door-image": `url('${ROOM_ART.door}')`,
 	"--door-leaf-image": `url('${ROOM_ART.doorLeaf}')`,
 	"--flight-fade-in": `${ROOM_FLIGHTS.fadeIn * 1000}ms`,
@@ -70,12 +72,37 @@ const FLIGHT_PLACE = placeInCell(ROOM_GRID, movedWindowRect(flightBox()));
 /** The desk's box, under the window. */
 const DESK_PLACE = placeInCell(ROOM_GRID, deskBox());
 
-/** The sports pile's box, in the bottom right corner. */
-const PILE_PLACE = placeInCell(ROOM_GRID, pileBox());
-const PILE_HIT_STYLE: CSSProperties = {
-	...PILE_PLACE?.style,
-	clipPath: `polygon(${PILE_HIT_SHAPE.map(([x, y]) => `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`).join(", ")})`,
-};
+/**
+ * A clickable thing in the room: where its art goes, and the invisible
+ * shape over it that takes the pointer.
+ */
+function roomItem(
+	box: ArtRect,
+	image: string,
+	hitShape: ReadonlyArray<readonly [number, number]>,
+) {
+	const place = placeInCell(ROOM_GRID, box);
+	if (!place) {
+		return undefined;
+	}
+	const outline = hitShape
+		.map(([x, y]) => `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`)
+		.join(", ");
+	return {
+		cell: place.key,
+		hitStyle: { ...place.style, clipPath: `polygon(${outline})` },
+		artStyle: {
+			...place.style,
+			"--item-image": `url('${image}')`,
+		} as CSSProperties,
+	};
+}
+
+/** The sports pile, in the bottom right corner. */
+const PILE = roomItem(pileBox(), ROOM_ART.pile, PILE_HIT_SHAPE);
+
+/** The octocat, on the front left corner of the desk. */
+const OCTOCAT = roomItem(octocatBox(), ROOM_ART.octocat, OCTOCAT_HIT_SHAPE);
 
 /** The door leaf's box in its frame, and the depth of the space it turns in. */
 const LEAF_PLACE = placeInCell(DOOR_GRID, DOOR_LEAF);
@@ -150,9 +177,9 @@ export interface RoomProps {
 }
 
 /**
- * The homepage: the wall, the desk under its window, the sports pile in the
- * corner, the flights past the window, and — on the first visit of a session — the door the visitor
- * walks in through.
+ * The homepage: the wall, the desk under its window with the octocat on it,
+ * the sports pile in the corner, the flights past the window, and — on the
+ * first visit of a session — the door the visitor walks in through.
  *
  * Both scenes fill the screen with nothing cropped (see StretchGrid in
  * src/config/room.ts): ceiling, floor and both side walls always show.
@@ -201,21 +228,38 @@ export function Room({ active }: RoomProps) {
 			node: <div data-room-desk="" style={DESK_PLACE.style} />,
 		});
 	}
-	if (PILE_PLACE) {
+	// In each of these the link is an invisible shape that stays put, so the
+	// art lifting away from the pointer can never make the hover flicker.
+	if (OCTOCAT) {
+		wallOverlays.push({
+			id: "octocat",
+			cell: OCTOCAT.cell,
+			node: (
+				<>
+					<Link
+						to="/github"
+						data-room-item=""
+						aria-label="GitHub"
+						style={OCTOCAT.hitStyle}
+					/>
+					<div data-room-item-art="" style={OCTOCAT.artStyle} />
+				</>
+			),
+		});
+	}
+	if (PILE) {
 		wallOverlays.push({
 			id: "pile",
-			cell: PILE_PLACE.key,
-			// The link is an invisible shape that stays put, so the art lifting
-			// away from the pointer can never make the hover flicker.
+			cell: PILE.cell,
 			node: (
 				<>
 					<Link
 						to="/games"
 						data-room-item=""
-						aria-label="Games I've been to"
-						style={PILE_HIT_STYLE}
+						aria-label="Sports"
+						style={PILE.hitStyle}
 					/>
-					<div data-room-pile="" style={PILE_PLACE.style} />
+					<div data-room-item-art="" style={PILE.artStyle} />
 				</>
 			),
 		});

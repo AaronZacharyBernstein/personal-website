@@ -496,8 +496,8 @@ body,
 }
 
 /*
- * The desk under the window: decoration, not clickable. Its shadows are
- * painted into the wall's art, so this is only the desk itself.
+ * The desk under the window: not clickable itself, only the things on it.
+ * Its shadows are painted into the wall's art, so this is only the desk.
  */
 [data-room-desk] {
   position: absolute;
@@ -508,9 +508,10 @@ body,
 }
 
 /*
- * The sports pile in the corner. The link over it (only its clip-path shape
- * takes the pointer) opens the games window; the art itself is drawn by the
- * box after it, which rises with a thin outline on hover or keyboard focus.
+ * The clickable things in the room: the sports pile, the octocat. The link
+ * over each (only its clip-path shape takes the pointer) opens its page; the
+ * art itself is drawn by the box after it, which rises with a thin outline
+ * on hover or keyboard focus.
  */
 [data-room-item] {
   position: absolute;
@@ -518,28 +519,29 @@ body,
   outline: none;
 }
 
-[data-room-pile] {
+[data-room-item-art] {
   position: absolute;
-  background-image: var(--pile-image);
+  background-image: var(--item-image);
   background-repeat: no-repeat;
   background-size: 100% 100%;
   pointer-events: none;
 }
 
-[data-room-item]:is(:hover, :focus-visible) + [data-room-pile] {
-  filter: drop-shadow(var(--pile-outline) 0 0 var(--pile-outline-color))
-    drop-shadow(calc(-1 * var(--pile-outline)) 0 0 var(--pile-outline-color))
-    drop-shadow(0 var(--pile-outline) 0 var(--pile-outline-color))
-    drop-shadow(0 calc(-1 * var(--pile-outline)) 0 var(--pile-outline-color));
+[data-room-item]:is(:hover, :focus-visible) + [data-room-item-art] {
+  filter: drop-shadow(var(--item-outline) 0 0 var(--item-outline-color))
+    drop-shadow(calc(-1 * var(--item-outline)) 0 0 var(--item-outline-color))
+    drop-shadow(0 var(--item-outline) 0 var(--item-outline-color))
+    drop-shadow(0 calc(-1 * var(--item-outline)) 0 var(--item-outline-color));
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-room-pile] {
-    transition: transform var(--pile-duration) ease-out;
+  [data-room-item-art] {
+    transition: transform var(--item-duration) ease-out;
   }
 
-  [data-room-item]:is(:hover, :focus-visible) + [data-room-pile] {
-    transform: translateY(var(--pile-lift));
+  /* --item-lift is in wall pixels; --u is the size of one on this screen. */
+  [data-room-item]:is(:hover, :focus-visible) + [data-room-item-art] {
+    transform: translateY(calc(-1 * var(--item-lift) * var(--u)));
   }
 }
 
