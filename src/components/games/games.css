@@ -337,6 +337,13 @@ strong.games-score {
 	font-weight: 700;
 }
 
+.games-map-neighbors {
+	fill: #f3e7cd;
+	stroke: #b3a382;
+	stroke-linejoin: round;
+	stroke-width: 1.5;
+}
+
 .games-map-land {
 	fill: var(--paper);
 	stroke: var(--ink);

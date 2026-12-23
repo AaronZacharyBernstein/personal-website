@@ -41,7 +41,7 @@ function Choice() {
 			</Link>
 			<Link to="/games" search={{ view: "map" }} className="games-card">
 				<span className="games-card-art">
-					<StadiumMap tab="baseball" />
+					<StadiumMap tab="baseball" cover />
 				</span>
 				<h2>Stadium map</h2>
 			</Link>
