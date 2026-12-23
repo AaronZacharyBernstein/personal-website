@@ -22,14 +22,18 @@ import type { SectionRoute } from "./scene";
 export const ROOM_ART = {
 	/**
 	 * The wall: window, floor, the room's corners and the shadows of the
-	 * desk and the sports pile (which are themselves drawn over it).
+	 * desk, the sports pile and the octocat (which are themselves drawn over
+	 * it).
 	 */
 	wall: "/room/wall.webp",
 	/**
 	 * The desk under the window, on its own: sharper than the wall on a
-	 * high-density screen, and what the items on it will be placed against.
+	 * high-density screen, and what the items on it are placed against. The
+	 * shadow the octocat casts on it is painted in.
 	 */
 	desk: "/room/desk.webp",
+	/** The GitHub figurine on the desk's front left corner, on its own. */
+	octocat: "/room/octocat.webp",
 	/** The sports gear on the floor in the bottom right corner, on its own. */
 	pile: "/room/sports-pile.webp",
 	/** The outside of the room's door, with the door leaf cut out of it. */
@@ -51,6 +55,7 @@ export const ROOM_SOURCE_PIXELS = {
 	door: { width: 1671, height: 941 },
 	desk: { width: 1752, height: 898 },
 	pile: { width: 948, height: 1659 },
+	octocat: { width: 1024, height: 1536 },
 	/** Window-Flight.mp4: the whole wall, the same framing as wall.png. */
 	flight: { width: 1920, height: 1080 },
 } as const;
@@ -375,7 +380,8 @@ export const ROOM_FLIGHTS = {
  * (alpha above 8; the build checks it). It is drawn with a little depth:
  * each end's back foot ends at y 731 and its front foot at y 855; the feet
  * are centred at x 199 and 1551 (back) and 86 and 1665 (front). Edges, so
- * a foot that ends at row 731 ends at 732.
+ * a foot that ends at row 731 ends at 732. `desktop` is the top face things
+ * stand on, from its back outline to the lit front edge.
  */
 export const DESK_SOURCE = {
 	box: {
@@ -386,13 +392,14 @@ export const DESK_SOURCE = {
 	} satisfies ArtRect,
 	backFeet: { y: 732 / 898, x: [199 / 1752, 1551 / 1752] },
 	frontFeet: { y: 856 / 898, x: [86 / 1752, 1665 / 1752] },
+	desktop: { back: 59 / 898, front: 158 / 898 },
 } as const;
 
 /**
  * The desk under the window: centred on the window's centre line, its back
  * feet on the floor against the wall (the bottom of the line where the
- * wall meets the floor) and its front feet further out on the boards.
- * Decoration only: nothing on it is clickable (yet).
+ * wall meets the floor) and its front feet further out on the boards. The
+ * desk itself is decoration; the things on it are what is clickable.
  */
 export const ROOM_DESK = {
 	/**
@@ -543,17 +550,6 @@ export function pileBox(): ArtRect {
 	};
 }
 
-/** What the pile does under the pointer: rises a little, thinly outlined. */
-export const ROOM_PILE_HOVER = {
-	/** How far it rises, as a fraction of its own height. */
-	lift: 0.025,
-	/** The outline's thickness in CSS pixels, and its colour. */
-	outline: 1.5,
-	color: "#fffaf0",
-	/** Milliseconds. */
-	duration: 150,
-} as const;
-
 /**
  * The pile's clickable shape, in its own box (0..1), a little outside the
  * art: the empty wall beside the stick does not react.
@@ -624,6 +620,149 @@ export const ROOM_PILE_SHADOW = {
 	floor: { shift: 0.07, height: 0.09, blur: 0.035 },
 	/** Under each thing that touches the floor. */
 	contact: { height: 0.028, blur: 0.014 },
+} as const;
+
+// ---------------------------------------------------------------------------
+// The octocat
+// ---------------------------------------------------------------------------
+
+/**
+ * octocat.png (1024x1536), measured: the figurine fills x 28..986, y
+ * 89..1495 (alpha above 8; the build checks it). `base` is the round blue
+ * stand it is on: its centre line and its width.
+ */
+export const OCTOCAT_SOURCE = {
+	box: {
+		x: 28 / 1024,
+		y: 89 / 1536,
+		width: 959 / 1024,
+		height: 1407 / 1536,
+	} satisfies ArtRect,
+	base: { x: 487 / 1024, width: 683 / 1024 },
+} as const;
+
+/**
+ * The octocat on the front left corner of the desk. It opens the GitHub
+ * panel (/github). Placed on the desk, so it goes wherever the desk goes.
+ */
+export const ROOM_OCTOCAT = {
+	/** Its height against the desk's. Its width follows from the art. */
+	height: 0.35,
+	/**
+	 * Where it stands: the middle of its base's lowest edge, as a point of
+	 * desk.png (fractions of it; see deskPoint).
+	 */
+	stand: { x: 128 / 1752, y: 150 / 898 },
+	/** Pixels of octocat.webp per wall pixel; see ROOM_DESK.density. */
+	density: 3,
+} as const;
+
+/** The octocat's box on the built wall: where octocat.webp is drawn. */
+export function octocatBox(): ArtRect {
+	const { wall, octocat } = ROOM_SOURCE_PIXELS;
+	const { box, base } = OCTOCAT_SOURCE;
+	const height = ROOM_OCTOCAT.height * deskBox().height;
+	const aspect = (box.width * octocat.width) / (box.height * octocat.height);
+	const width = (height * wall.height * aspect) / wall.width;
+	const stand = deskPoint(ROOM_OCTOCAT.stand.x, ROOM_OCTOCAT.stand.y);
+	return {
+		x: stand.x - ((base.x - box.x) / box.width) * width,
+		y: stand.y - height,
+		width,
+		height,
+	};
+}
+
+/**
+ * The octocat's clickable shape, in its own box (0..1): its outline with
+ * the gaps between its legs filled in, as it is a small thing to point at.
+ */
+// biome-ignore format: a traced outline
+export const OCTOCAT_HIT_SHAPE: ReadonlyArray<readonly [number, number]> = [
+	[0.077, 0.000],
+	[0.068, 0.083],
+	[0.062, 0.167],
+	[0.029, 0.208],
+	[0.009, 0.250],
+	[0.000, 0.333],
+	[0.011, 0.417],
+	[0.031, 0.458],
+	[0.067, 0.500],
+	[0.128, 0.542],
+	[0.275, 0.625],
+	[0.266, 0.750],
+	[0.234, 0.792],
+	[0.131, 0.833],
+	[0.120, 0.875],
+	[0.120, 0.917],
+	[0.129, 0.958],
+	[0.235, 1.000],
+	[0.719, 1.000],
+	[0.827, 0.958],
+	[0.836, 0.917],
+	[0.837, 0.875],
+	[0.827, 0.833],
+	[0.731, 0.792],
+	[0.704, 0.750],
+	[0.706, 0.708],
+	[0.828, 0.667],
+	[0.903, 0.625],
+	[0.911, 0.583],
+	[0.871, 0.542],
+	[0.935, 0.500],
+	[0.970, 0.458],
+	[0.989, 0.417],
+	[1.000, 0.333],
+	[0.991, 0.250],
+	[0.972, 0.208],
+	[0.940, 0.167],
+	[0.936, 0.083],
+	[0.928, 0.000],
+];
+
+/**
+ * The octocat's shadows, painted in by the build so they stay put when it
+ * rises: one into the wall, in the colour of the desk's (ROOM_DESK_SHADOW),
+ * and one into desk.webp.
+ */
+export const ROOM_OCTOCAT_SHADOW = {
+	/**
+	 * On the wall and the end of the window sill: how far its outline moves
+	 * right and down, in wall pixels.
+	 */
+	wallOffset: 7,
+	/**
+	 * On the desktop, round its base: fractions of the base's width. `shift`
+	 * nudges it right, `rise` is how far its middle is above the base's
+	 * lowest edge.
+	 */
+	desk: {
+		colour: "rgb(10,4,2)",
+		opacity: 0.8,
+		width: 1.14,
+		height: 0.3,
+		shift: 0.09,
+		rise: 0.14,
+		blur: 0.035,
+	},
+} as const;
+
+// ---------------------------------------------------------------------------
+// Pointing at things
+// ---------------------------------------------------------------------------
+
+/**
+ * What every clickable thing in the room does under the pointer: rises a
+ * little, thinly outlined.
+ */
+export const ROOM_ITEM_HOVER = {
+	/** How far, in wall pixels, so big and small things move alike. */
+	lift: 7.4,
+	/** The outline's thickness in CSS pixels, and its colour. */
+	outline: 1.5,
+	color: "#fffaf0",
+	/** Milliseconds. */
+	duration: 150,
 } as const;
 
 // ---------------------------------------------------------------------------
@@ -767,7 +906,8 @@ export type RoomNavItem =
  * none. The section pages stay live at their URLs either way.
  */
 export const ROOM_NAV_ITEMS: ReadonlyArray<RoomNavItem> = [
-	{ id: "games", label: "Games I've been to", route: "/games" },
+	{ id: "games", label: "Sports", route: "/games" },
+	{ id: "github", label: "GitHub", route: "/github" },
 ];
 
 /**
