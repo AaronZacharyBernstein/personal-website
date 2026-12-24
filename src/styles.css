@@ -2,7 +2,9 @@
 
 @import 'tw-animate-css';
 
+@import './components/room-window.css';
 @import './components/games/games.css';
+@import './components/education/education.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -508,23 +510,19 @@ body,
 }
 
 /*
- * The school pennants left of the window: decoration for now. ::before is
- * their shadow on the wall, moved down and right (--u is the size of a wall
- * pixel on this screen); ::after is the pennants.
+ * The school pennants left of the window: a clickable thing like the ones
+ * below, in a box of its own that hangs on the wall. ::before is their
+ * shadow, moved down and right (--u is the size of a wall pixel on this
+ * screen); it stays on the wall when they rise.
  */
 [data-room-pennants] {
   position: absolute;
-  pointer-events: none;
-}
-
-[data-room-pennants]::before,
-[data-room-pennants]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
 }
 
 [data-room-pennants]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: var(--pennants-shadow) 0 0 / 100% 100% no-repeat;
   transform: translate(
     calc(var(--pennants-shadow-x) * var(--u)),
@@ -532,12 +530,9 @@ body,
   );
 }
 
-[data-room-pennants]::after {
-  background: var(--pennants-image) 0 0 / 100% 100% no-repeat;
-}
-
 /*
- * The clickable things in the room: the sports pile, the octocat. The link
+ * The clickable things in the room: the sports pile, the octocat, the
+ * school pennants. The link
  * over each (only its clip-path shape takes the pointer) opens its page; the
  * art itself is drawn by the box after it, which rises with a thin outline
  * on hover or keyboard focus.

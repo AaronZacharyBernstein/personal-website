@@ -1,0 +1,242 @@
+/*
+ * What is inside the education window (components/education/): the bus
+ * route. The window itself, its colours and its lettering are in
+ * components/room-window.css; the drawing's measures are in
+ * config/bus-route.ts. Sky and hills are the ones outside the room's window.
+ */
+.bus-route {
+	/* Narrower than this the drawing scrolls sideways instead of shrinking. */
+	--narrowest: 1050px;
+	height: 100%;
+	overflow: auto hidden;
+	border-top: 4px solid var(--ink);
+	background: #7be0fd;
+	container-type: size;
+}
+
+.bus-route-scene {
+	position: relative;
+	/* Never wider than its own shape (1400x600) needs at this height. */
+	width: max(100%, min(100cqh * 7 / 3, var(--narrowest)));
+	height: 100%;
+	overflow: hidden;
+}
+
+/* The land and the road carry on past the drawing's edges. */
+.bus-route svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+.bus-route text {
+	fill: var(--ink);
+	text-anchor: middle;
+}
+
+.bus-route-name {
+	font: 400 21px var(--slab);
+}
+
+.bus-route-grades {
+	font-size: 15.6px;
+	font-weight: 700;
+}
+
+.bus-route-years {
+	font-size: 17px;
+}
+
+.bus-route-cloud {
+	fill: #fff8ea;
+	stroke: var(--ink);
+	stroke-linejoin: round;
+	stroke-width: 3.5;
+}
+
+.bus-route-hills {
+	fill: #9db427;
+	stroke: var(--ink);
+	stroke-width: 4;
+}
+
+.bus-route-field {
+	fill: #bccb3a;
+}
+
+.bus-route-road-edge {
+	fill: none;
+	stroke: var(--ink);
+}
+
+.bus-route-road {
+	fill: none;
+	stroke: #5b5a5e;
+}
+
+.bus-route-dashes {
+	fill: none;
+	stroke: #ffc93c;
+	stroke-dasharray: 26 20;
+	stroke-width: 5;
+}
+
+.bus-route-pole {
+	fill: #9aa0a4;
+	stroke: var(--ink);
+	stroke-width: 3.5;
+}
+
+.bus-route-board {
+	fill: var(--paper);
+	stroke: var(--ink);
+	stroke-width: 4;
+}
+
+.bus-route-shade {
+	fill: var(--ink);
+	opacity: 0.2;
+}
+
+/* The bus */
+.bus-shade {
+	fill: var(--ink);
+	opacity: 0.3;
+}
+
+.bus-body {
+	fill: #ffc21f;
+	stroke: var(--ink);
+	stroke-linejoin: round;
+	stroke-width: 4;
+}
+
+.bus-stripes {
+	stroke: var(--ink);
+	stroke-width: 3;
+}
+
+.bus-glass {
+	fill: #c9eefc;
+	stroke: var(--ink);
+	stroke-linejoin: round;
+	stroke-width: 3;
+}
+
+.bus-headlight {
+	fill: #fff3b0;
+	stroke: var(--ink);
+	stroke-width: 2.5;
+}
+
+.bus-lights {
+	stroke: #c8321e;
+	stroke-linecap: round;
+	stroke-width: 6;
+}
+
+.bus-tyre {
+	fill: #2b2724;
+	stroke: var(--ink);
+	stroke-width: 3;
+}
+
+.bus-hub {
+	fill: #d9d4c8;
+	stroke: var(--ink);
+	stroke-width: 2;
+}
+
+.bus-hub circle {
+	stroke: none;
+}
+
+/*
+ * The drive: off screen to the first school in 1.3s, then 0.95s from each
+ * school to the next, with 0.38s at each. The run-up is two stops' worth of
+ * road (BUS_RUN_UP) and the schools are evenly spaced after it, so they are
+ * at 2/6, 3/6 ... 6/6 of the way. A sixth school needs new keyframes.
+ */
+@media (prefers-reduced-motion: no-preference) {
+	@supports (offset-path: path("M0 0H1")) {
+		.bus {
+			animation: bus-drive 6.62s 0.4s both;
+			offset-path: var(--drive);
+			transform: none;
+		}
+
+		/* 2.9 turns of the wheel from stop to stop. */
+		.bus-hub {
+			animation: bus-wheel 6.62s 0.4s both;
+		}
+	}
+}
+
+@keyframes bus-drive {
+	0% {
+		offset-distance: 0%;
+		animation-timing-function: ease-out;
+	}
+	19.6%,
+	25.4% {
+		offset-distance: 33.333%;
+		animation-timing-function: ease-in-out;
+	}
+	39.7%,
+	45.5% {
+		offset-distance: 50%;
+		animation-timing-function: ease-in-out;
+	}
+	59.8%,
+	65.6% {
+		offset-distance: 66.667%;
+		animation-timing-function: ease-in-out;
+	}
+	79.9%,
+	85.6% {
+		offset-distance: 83.333%;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		offset-distance: 100%;
+	}
+}
+
+@keyframes bus-wheel {
+	0% {
+		transform: rotate(0turn);
+		animation-timing-function: ease-out;
+	}
+	19.6%,
+	25.4% {
+		transform: rotate(5.8turn);
+		animation-timing-function: ease-in-out;
+	}
+	39.7%,
+	45.5% {
+		transform: rotate(8.7turn);
+		animation-timing-function: ease-in-out;
+	}
+	59.8%,
+	65.6% {
+		transform: rotate(11.6turn);
+		animation-timing-function: ease-in-out;
+	}
+	79.9%,
+	85.6% {
+		transform: rotate(14.5turn);
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		transform: rotate(17.4turn);
+	}
+}
+
+/* Phones: drawn larger, as there is only room for a sign or so at a time. */
+@media (max-width: 767px) {
+	.bus-route {
+		--narrowest: 1300px;
+	}
+}

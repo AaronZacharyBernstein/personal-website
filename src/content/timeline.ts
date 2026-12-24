@@ -1,12 +1,11 @@
 /**
- * One list, three consumers. The scene splits the timeline across two boards
- * — the chalkboard ("MY CAREER PATH") routes to /timeline and the whiteboard
- * ("my education") routes to /education — and /resume renders both halves as
- * a document. All three read this array, so the discriminator is load-bearing
- * for routing, not decorative: an entry with the wrong `kind` shows up under
+ * Work and college as the resume has them. /resume renders both halves as a
+ * document and /timeline takes the "work" half, so the discriminator is
+ * load-bearing, not decorative: an entry with the wrong `kind` shows up in
  * the wrong section. A discriminated union (not optional fields) keeps the
  * shapes honest — a work entry cannot carry a GPA, and a school entry cannot
- * carry positions.
+ * carry positions. (/education shows every school since kindergarten, from
+ * schools.ts.)
  *
  * Every dated string, title, and bullet below is transcribed verbatim from
  * public/resume.pdf. Do not "fix" wording here without changing the PDF too.
@@ -40,12 +39,11 @@ export interface WorkEntry extends TimelineEntryBase {
 }
 
 export interface SchoolEntry extends TimelineEntryBase {
-	/** "school" → /education. */
+	/** "school" → the resume's Education section. */
 	kind: "school";
 	/**
-	 * ISO "YYYY-MM". Not printed on the resume (it shows only the graduation
-	 * date); inferred from the first Dean's List term and used only to order
-	 * the timeline, never rendered on /resume.
+	 * ISO "YYYY-MM". Not printed on the resume, which shows only the
+	 * graduation date, so never rendered on /resume either.
 	 */
 	startDate: string;
 	/**
@@ -114,7 +112,7 @@ export const TIMELINE: TimelineEntry[] = [
 		kind: "school",
 		organization: "Penn State University",
 		location: "State College, PA",
-		startDate: "2024-08",
+		startDate: "2023-08",
 		endDate: "2027-05",
 		anticipatedEnd: true,
 		degree: "Bachelor of Science in Computer Science",
