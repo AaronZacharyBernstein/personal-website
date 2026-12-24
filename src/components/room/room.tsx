@@ -16,6 +16,8 @@ import {
 	ROOM_FLIGHTS,
 	ROOM_GRID,
 	ROOM_ITEM_HOVER,
+	ROOM_PENNANTS,
+	ROOM_PENNANTS_SHADOW,
 	ROOM_SOURCE_PIXELS,
 } from "#/config/room";
 import { useMediaQuery } from "#/hooks/use-media-query";
@@ -25,6 +27,7 @@ import {
 	type GridCell,
 	gridCells,
 	gridStyle,
+	hangOnWall,
 	placeInCell,
 } from "./stretch-grid";
 import { useFlights } from "./use-flights";
@@ -39,6 +42,10 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ROOM_STYLE = {
 	"--room-image": `url('${ROOM_ART.wall}')`,
 	"--desk-image": `url('${ROOM_ART.desk}')`,
+	"--pennants-image": `url('${ROOM_ART.pennants}')`,
+	"--pennants-shadow": `url('${ROOM_ART.pennantsShadow}')`,
+	"--pennants-shadow-x": String(ROOM_PENNANTS_SHADOW.x),
+	"--pennants-shadow-y": String(ROOM_PENNANTS_SHADOW.y),
 	"--item-lift": String(ROOM_ITEM_HOVER.lift),
 	"--item-outline": `${ROOM_ITEM_HOVER.outline}px`,
 	"--item-outline-color": ROOM_ITEM_HOVER.color,
@@ -104,6 +111,14 @@ const PILE = roomItem(pileBox(), ROOM_ART.pile, PILE_HIT_SHAPE);
 /** The octocat, on the front left corner of the desk. */
 const OCTOCAT = roomItem(octocatBox(), ROOM_ART.octocat, OCTOCAT_HIT_SHAPE);
 
+/** The school pennants, in the middle of the wall left of the window. */
+const PENNANTS_STYLE = hangOnWall(
+	ROOM_GRID,
+	ROOM_SOURCE_PIXELS.wall,
+	ROOM_PENNANTS,
+	WALL_BLEED,
+);
+
 /** The door leaf's box in its frame, and the depth of the space it turns in. */
 const LEAF_PLACE = placeInCell(DOOR_GRID, DOOR_LEAF);
 const DOORWAY_STYLE: CSSProperties | undefined = LEAF_PLACE
@@ -126,16 +141,19 @@ interface Overlay {
 
 /**
  * A scene laid out by its StretchGrid: one cell per rectangle of the art,
- * with each overlay drawn inside its own cell, in list order.
+ * with each overlay drawn inside its own cell, in list order. Children are
+ * drawn over all of it and place themselves on the grid (see hangOnWall).
  */
 function Scene({
 	scene,
 	attribute,
 	overlays,
+	children,
 }: {
 	scene: { style: CSSProperties; cells: GridCell[] };
 	attribute: "data-room-grid" | "data-door-grid";
 	overlays: ReadonlyArray<Overlay>;
+	children?: ReactNode;
 }) {
 	return (
 		<div data-grid="" {...{ [attribute]: "" }} style={scene.style}>
@@ -148,6 +166,7 @@ function Scene({
 						))}
 				</div>
 			))}
+			{children}
 		</div>
 	);
 }
@@ -178,8 +197,9 @@ export interface RoomProps {
 
 /**
  * The homepage: the wall, the desk under its window with the octocat on it,
- * the sports pile in the corner, the flights past the window, and — on the
- * first visit of a session — the door the visitor walks in through.
+ * the sports pile in the corner, the school pennants beside the window, the
+ * flights past it, and — on the first visit of a session — the door the
+ * visitor walks in through.
  *
  * Both scenes fill the screen with nothing cropped (see StretchGrid in
  * src/config/room.ts): ceiling, floor and both side walls always show.
@@ -273,7 +293,11 @@ export function Room({ active }: RoomProps) {
 					scene={WALL_SCENE}
 					attribute="data-room-grid"
 					overlays={wallOverlays}
-				/>
+				>
+					{PENNANTS_STYLE && (
+						<div data-room-pennants="" style={PENNANTS_STYLE} />
+					)}
+				</Scene>
 			</div>
 			<div data-door="">
 				<Scene

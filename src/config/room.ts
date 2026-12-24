@@ -36,6 +36,13 @@ export const ROOM_ART = {
 	octocat: "/room/octocat.webp",
 	/** The sports gear on the floor in the bottom right corner, on its own. */
 	pile: "/room/sports-pile.webp",
+	/**
+	 * The school pennants on the wall left of the window: all five as one
+	 * picture, with the shadows they cast on each other painted in.
+	 */
+	pennants: "/room/pennants.webp",
+	/** Their shadow on the wall, on its own: their outline in one colour. */
+	pennantsShadow: "/room/pennants-shadow.webp",
 	/** The outside of the room's door, with the door leaf cut out of it. */
 	door: "/room/door.webp",
 	/** The door leaf on its own, so it can swing open. */
@@ -745,6 +752,123 @@ export const ROOM_OCTOCAT_SHADOW = {
 		rise: 0.14,
 		blur: 0.035,
 	},
+} as const;
+
+// ---------------------------------------------------------------------------
+// The pennants
+// ---------------------------------------------------------------------------
+
+/** One pennant: its art, and where it hangs in the group. */
+export interface Pennant {
+	/** Its file in assets/room-src/. */
+	file: string;
+	/** The file's size, and the pennant's own box in it (alpha above 8). */
+	source: { width: number; height: number };
+	box: { left: number; top: number; width: number; height: number };
+	/** Its middle, from the group's top left corner, in wall pixels. */
+	x: number;
+	y: number;
+	/** Degrees clockwise: positive points the tip down. */
+	tilt: number;
+	/** Higher hangs over lower. */
+	layer: number;
+}
+
+/**
+ * The schools Aaron went to, first to last from the top, pinned up at odd
+ * angles on the wall left of the window. The build draws them into one
+ * picture (pennants.webp), as they are one thing on the wall. They overlap
+ * only where there is plain cloth: every name and mascot is in full view,
+ * so check that by eye after moving one.
+ *
+ * They hang on a stretch band, so unlike everything else in the room they
+ * are not tied to a fixed cell: the page centres them between the corner
+ * and the window at every width (hangOnWall in
+ * components/room/stretch-grid.ts).
+ */
+export const ROOM_PENNANTS = {
+	/**
+	 * The group's size in wall pixels, with a pixel to spare all round: 60%
+	 * of the window's height.
+	 */
+	width: 358,
+	height: 284,
+	/** Each pennant's length in wall pixels. Its height follows from its art. */
+	length: 246,
+	/** The group's top edge, in wall pixels; the ceiling line ends at 29. */
+	top: 49,
+	/** The plain wall it hangs on: the corner line to the window's frame. */
+	wall: { left: 35 / 1672, right: 376 / 1672 },
+	/**
+	 * Wall pixels kept clear on each side. Where the wall is too narrow for
+	 * that, the group shrinks.
+	 */
+	margin: 20,
+	/** Pixels of pennants.webp per wall pixel; see ROOM_DESK.density. */
+	density: 2,
+	flags: [
+		{
+			file: "pennant-indian-valley.png",
+			source: { width: 1881, height: 836 },
+			box: { left: 27, top: 81, width: 1824, height: 680 },
+			x: 127.2,
+			y: 55.8,
+			tilt: 4.2,
+			layer: 3,
+		},
+		{
+			file: "pennant-murwood.png",
+			source: { width: 1882, height: 836 },
+			box: { left: 25, top: 77, width: 1837, height: 687 },
+			x: 236.8,
+			y: 87.8,
+			tilt: -13.2,
+			layer: 1,
+		},
+		{
+			file: "pennant-wci.png",
+			source: { width: 2060, height: 763 },
+			box: { left: 25, top: 17, width: 2018, height: 736 },
+			x: 130.9,
+			y: 150.6,
+			tilt: -12.4,
+			layer: 5,
+		},
+		{
+			file: "pennant-las-lomas.png",
+			source: { width: 2062, height: 763 },
+			box: { left: 25, top: 17, width: 2018, height: 733 },
+			x: 236.8,
+			y: 223.3,
+			tilt: 13.1,
+			layer: 2,
+		},
+		{
+			file: "pennant-penn-state.png",
+			source: { width: 2060, height: 763 },
+			box: { left: 25, top: 15, width: 2013, height: 737 },
+			x: 129.7,
+			y: 250.4,
+			tilt: 5.7,
+			layer: 4,
+		},
+	] satisfies ReadonlyArray<Pennant>,
+} as const;
+
+/**
+ * The pennants' shadow. Cloth flat against the wall, so it is a thin one.
+ * On each other it is painted into pennants.webp, in the tint of the desk's
+ * (ROOM_DESK_SHADOW). On the wall it is a picture of its own under them
+ * (pennants-shadow.webp) and not part of wall.webp, as the wall there
+ * stretches and the group does not: `colour` at `opacity` over the wall's
+ * own colour comes out as that same tint.
+ */
+export const ROOM_PENNANTS_SHADOW = {
+	/** How far it falls right and down, in wall pixels. */
+	x: 3,
+	y: 3.6,
+	colour: { r: 187, g: 81, b: 1 },
+	opacity: 0.42,
 } as const;
 
 // ---------------------------------------------------------------------------

@@ -508,6 +508,35 @@ body,
 }
 
 /*
+ * The school pennants left of the window: decoration for now. ::before is
+ * their shadow on the wall, moved down and right (--u is the size of a wall
+ * pixel on this screen); ::after is the pennants.
+ */
+[data-room-pennants] {
+  position: absolute;
+  pointer-events: none;
+}
+
+[data-room-pennants]::before,
+[data-room-pennants]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+[data-room-pennants]::before {
+  background: var(--pennants-shadow) 0 0 / 100% 100% no-repeat;
+  transform: translate(
+    calc(var(--pennants-shadow-x) * var(--u)),
+    calc(var(--pennants-shadow-y) * var(--u))
+  );
+}
+
+[data-room-pennants]::after {
+  background: var(--pennants-image) 0 0 / 100% 100% no-repeat;
+}
+
+/*
  * The clickable things in the room: the sports pile, the octocat. The link
  * over each (only its clip-path shape takes the pointer) opens its page; the
  * art itself is drawn by the box after it, which rises with a thin outline

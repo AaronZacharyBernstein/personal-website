@@ -11,6 +11,12 @@
  *                         its place on the desk (ROOM_OCTOCAT)
  *   sports-pile.png    -> sports-pile.webp, the same for the pile in the
  *                         corner (ROOM_PILE)
+ *   pennant-*.png      -> pennants.webp: the school pennants, trimmed,
+ *                         tilted and laid over one another as one picture
+ *                         (ROOM_PENNANTS), with the shadows they cast on
+ *                         each other painted in (ROOM_PENNANTS_SHADOW);
+ *                         pennants-shadow.webp is the one they cast on
+ *                         the wall
  *   wall.png           -> wall.webp: the view through the window cleaned
  *                         up (ROOM_WINDOW_CLEANUP), the window moved up and
  *                         shrunk (ROOM_WINDOW_MOVE), the floor deepened
@@ -65,6 +71,8 @@ import {
 	ROOM_GRID,
 	ROOM_OCTOCAT,
 	ROOM_OCTOCAT_SHADOW,
+	ROOM_PENNANTS,
+	ROOM_PENNANTS_SHADOW,
 	ROOM_PILE,
 	ROOM_PILE_SHADOW,
 	ROOM_SOURCE_PIXELS,
@@ -98,6 +106,7 @@ const DOOR_WEBP_QUALITY = 88;
 const DESK_WEBP_QUALITY = 88;
 const PILE_WEBP_QUALITY = 88;
 const OCTOCAT_WEBP_QUALITY = 90;
+const PENNANTS_WEBP_QUALITY = 88;
 /** The hole's edge must stay hard: it is where the leaf meets the frame. */
 const DOOR_ALPHA_QUALITY = 100;
 /** 0..6, encode time only. This runs by hand, so take the slowest. */
@@ -645,6 +654,10 @@ if (frontFeet > WALL_HEIGHT - FEET_CLEARANCE) {
 if (!fixedCellFor(DOOR_GRID, DOOR_LEAF)) {
 	failures.push("DOOR_LEAF is not inside a single fixed cell of DOOR_GRID.");
 }
+const pennantsBottom = ROOM_PENNANTS.top + ROOM_PENNANTS.height;
+if (pennantsBottom + ROOM_PENNANTS_SHADOW.y > octocat.y * WALL_HEIGHT) {
+	failures.push("the pennants hang down to the octocat (ROOM_PENNANTS).");
+}
 const report: Array<[string, string]> = [];
 
 // ---------------------------------------------------------------------------
@@ -796,7 +809,138 @@ report.push([
 ]);
 
 // ---------------------------------------------------------------------------
-// 4. The wall.
+// 4. The pennants: all five in one picture.
+// ---------------------------------------------------------------------------
+
+{
+	const { density, length } = ROOM_PENNANTS;
+	const canvas = {
+		width: Math.round(ROOM_PENNANTS.width * density),
+		height: Math.round(ROOM_PENNANTS.height * density),
+	};
+	// Straight (not premultiplied) RGBA, each pennant laid on in turn.
+	const group = Buffer.alloc(canvas.width * canvas.height * 4);
+	const shadowX = Math.round(ROOM_PENNANTS_SHADOW.x * density);
+	const shadowY = Math.round(ROOM_PENNANTS_SHADOW.y * density);
+	const { tint } = ROOM_DESK_SHADOW.wall;
+	let spill = 0;
+	for (const flag of [...ROOM_PENNANTS.flags].sort((a, b) => a.layer - b.layer)) {
+		const source = `${sourceDir}${flag.file}`;
+		const art = await sharp(source)
+			.ensureAlpha()
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+		if (
+			art.info.width !== flag.source.width ||
+			art.info.height !== flag.source.height
+		) {
+			failures.push(
+				`${flag.file} is ${art.info.width}x${art.info.height}, but ROOM_PENNANTS says ${flag.source.width}x${flag.source.height}.`,
+			);
+		}
+		const found = alphaBox(
+			art.data,
+			art.info.width,
+			art.info.height,
+			art.info.channels,
+			DESK_ALPHA_THRESHOLD,
+		);
+		const { box } = flag;
+		if (
+			found.left !== box.left ||
+			found.top !== box.top ||
+			found.width !== box.width ||
+			found.height !== box.height
+		) {
+			failures.push(
+				`${flag.file}'s pennant fills ${found.width}x${found.height} at ${found.left},${found.top}, but ROOM_PENNANTS says ${box.width}x${box.height} at ${box.left},${box.top}: re-measure it in src/config/room.ts.`,
+			);
+		}
+		// Sized first, then turned: two passes, as sharp turns before it sizes.
+		const sized = await sharp(source)
+			.extract(box)
+			.resize(Math.round(length * density), Math.round((length * density * box.height) / box.width), {
+				fit: "fill",
+				kernel: "lanczos3",
+			})
+			.png()
+			.toBuffer();
+		const turned = await sharp(sized)
+			.rotate(flag.tilt, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
+			.raw()
+			.toBuffer({ resolveWithObject: true });
+		const left = Math.round(flag.x * density - turned.info.width / 2);
+		const top = Math.round(flag.y * density - turned.info.height / 2);
+		const alphaAt = (x: number, y: number) =>
+			x < 0 || y < 0 || x >= turned.info.width || y >= turned.info.height
+				? 0
+				: turned.data[(y * turned.info.width + x) * 4 + 3];
+		for (let y = 0; y < turned.info.height; y++) {
+			for (let x = 0; x < turned.info.width; x++) {
+				const outside =
+					left + x < 0 || top + y < 0 || left + x >= canvas.width || top + y >= canvas.height;
+				if (outside && alphaAt(x, y) > DESK_ALPHA_THRESHOLD) {
+					spill = Math.max(spill, -left - x, -top - y, left + x - canvas.width + 1, top + y - canvas.height + 1);
+				}
+			}
+		}
+		for (let y = 0; y < canvas.height; y++) {
+			for (let x = 0; x < canvas.width; x++) {
+				const to = (y * canvas.width + x) * 4;
+				// Its shadow, on the pennants already there.
+				const shade = Math.min(
+					1,
+					alphaAt(x - left - shadowX, y - top - shadowY) / SHADOW_SOLID_ALPHA,
+				);
+				if (shade > 0) {
+					for (let c = 0; c < 3; c++) {
+						group[to + c] = Math.round(group[to + c] * (1 - shade * (1 - tint[c])));
+					}
+				}
+				// Then the pennant itself.
+				const over = alphaAt(x - left, y - top) / 255;
+				if (over > 0) {
+					const from = ((y - top) * turned.info.width + (x - left)) * 4;
+					const under = (group[to + 3] / 255) * (1 - over);
+					for (let c = 0; c < 3; c++) {
+						group[to + c] = Math.round(
+							(turned.data[from + c] * over + group[to + c] * under) / (over + under),
+						);
+					}
+					group[to + 3] = Math.round((over + under) * 255);
+				}
+			}
+		}
+	}
+	if (spill > 0) {
+		failures.push(
+			`the pennants reach ${(spill / density).toFixed(1)} wall pixels outside their picture: ROOM_PENNANTS.width and height are too small.`,
+		);
+	}
+	await sharp(group, { raw: { ...canvas, channels: 4 } })
+		.webp({ quality: PENNANTS_WEBP_QUALITY, alphaQuality: 100, effort: WEBP_EFFORT })
+		.toFile(outPath(ROOM_ART.pennants));
+	const { colour, opacity } = ROOM_PENNANTS_SHADOW;
+	const shadow = Buffer.alloc(group.length);
+	for (let i = 0; i < group.length; i += 4) {
+		const cover = Math.min(1, group[i + 3] / SHADOW_SOLID_ALPHA);
+		shadow.set([colour.r, colour.g, colour.b, Math.round(cover * opacity * 255)], i);
+	}
+	await sharp(shadow, { raw: { ...canvas, channels: 4 } })
+		.webp({ lossless: true, effort: WEBP_EFFORT })
+		.toFile(outPath(ROOM_ART.pennantsShadow));
+	report.push([
+		ROOM_ART.pennantsShadow,
+		formatKilobytes(statSync(outPath(ROOM_ART.pennantsShadow)).size),
+	]);
+	report.push([
+		ROOM_ART.pennants,
+		`${formatKilobytes(statSync(outPath(ROOM_ART.pennants)).size)} (${canvas.width}x${canvas.height}, drawn ${ROOM_PENNANTS.width}x${ROOM_PENNANTS.height} from y ${ROOM_PENNANTS.top} of the wall)`,
+	]);
+}
+
+// ---------------------------------------------------------------------------
+// 5. The wall.
 // ---------------------------------------------------------------------------
 
 const wall = sharp(SOURCES.wall);
@@ -897,7 +1041,7 @@ if (hasFfmpeg) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. The door: the leaf on its own, and the rest with a hole where it was.
+// 6. The door: the leaf on its own, and the rest with a hole where it was.
 // ---------------------------------------------------------------------------
 
 const door = await sharp(SOURCES.door)
@@ -949,7 +1093,7 @@ report.push([
 ]);
 
 // ---------------------------------------------------------------------------
-// 6. The flight.
+// 7. The flight.
 // ---------------------------------------------------------------------------
 
 if (failures.length === 0) {
