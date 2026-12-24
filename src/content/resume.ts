@@ -1,6 +1,6 @@
 /**
  * Resume-specific content only. Experience and education live in timeline.ts
- * (shared with /timeline and /education) and the project entries live in
+ * (shared with /timeline) and the project entries live in
  * projects.ts — this file holds what exists solely because the resume is a
  * document: the contact header, the skills lines, the PDF, and which
  * projects the printed page lists.

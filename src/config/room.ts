@@ -776,7 +776,8 @@ export interface Pennant {
 
 /**
  * The schools Aaron went to, first to last from the top, pinned up at odd
- * angles on the wall left of the window. The build draws them into one
+ * angles on the wall left of the window. They open the education window
+ * (/education). The build draws them into one
  * picture (pennants.webp), as they are one thing on the wall. They overlap
  * only where there is plain cloth: every name and mascot is in full view,
  * so check that by eye after moving one.
@@ -854,6 +855,82 @@ export const ROOM_PENNANTS = {
 		},
 	] satisfies ReadonlyArray<Pennant>,
 } as const;
+
+/**
+ * The pennants' clickable shape, in the group's own box (0..1): the outline
+ * of all five together, a little outside the cloth. They are one thing to
+ * point at, but the bare wall between their tips does not react. Trace it
+ * again after moving one.
+ */
+// biome-ignore format: a traced outline
+export const PENNANTS_HIT_SHAPE: ReadonlyArray<readonly [number, number]> = [
+	[0.012, 0.000],
+	[0.010, 0.031],
+	[0.009, 0.063],
+	[0.007, 0.094],
+	[0.006, 0.125],
+	[0.003, 0.156],
+	[0.002, 0.188],
+	[0.000, 0.219],
+	[0.000, 0.250],
+	[0.000, 0.281],
+	[0.000, 0.313],
+	[0.303, 0.344],
+	[0.310, 0.375],
+	[0.316, 0.406],
+	[0.322, 0.438],
+	[0.000, 0.469],
+	[0.000, 0.500],
+	[0.003, 0.531],
+	[0.007, 0.563],
+	[0.013, 0.594],
+	[0.020, 0.625],
+	[0.026, 0.656],
+	[0.024, 0.688],
+	[0.021, 0.719],
+	[0.019, 0.750],
+	[0.016, 0.781],
+	[0.014, 0.813],
+	[0.012, 0.844],
+	[0.010, 0.875],
+	[0.007, 0.906],
+	[0.005, 0.938],
+	[0.000, 0.969],
+	[0.000, 1.000],
+	[0.109, 1.000],
+	[0.476, 0.969],
+	[0.711, 0.938],
+	[1.000, 0.906],
+	[1.000, 0.875],
+	[0.948, 0.844],
+	[0.892, 0.813],
+	[0.836, 0.781],
+	[0.780, 0.750],
+	[0.727, 0.719],
+	[0.671, 0.688],
+	[0.614, 0.656],
+	[0.555, 0.625],
+	[0.502, 0.594],
+	[0.529, 0.563],
+	[0.590, 0.531],
+	[0.645, 0.500],
+	[0.702, 0.469],
+	[0.709, 0.438],
+	[0.697, 0.406],
+	[0.757, 0.375],
+	[0.818, 0.344],
+	[0.877, 0.313],
+	[0.931, 0.281],
+	[0.983, 0.250],
+	[1.000, 0.219],
+	[0.618, 0.188],
+	[0.532, 0.156],
+	[0.441, 0.125],
+	[0.354, 0.094],
+	[0.258, 0.063],
+	[0.162, 0.031],
+	[0.068, 0.000],
+];
 
 /**
  * The pennants' shadow. Cloth flat against the wall, so it is a thin one.
@@ -1032,6 +1109,7 @@ export type RoomNavItem =
 export const ROOM_NAV_ITEMS: ReadonlyArray<RoomNavItem> = [
 	{ id: "games", label: "Sports", route: "/games" },
 	{ id: "github", label: "GitHub", route: "/github" },
+	{ id: "education", label: "Education", route: "/education" },
 ];
 
 /**

@@ -10,6 +10,7 @@ import {
 	movedWindowRect,
 	OCTOCAT_HIT_SHAPE,
 	octocatBox,
+	PENNANTS_HIT_SHAPE,
 	PILE_HIT_SHAPE,
 	pileBox,
 	ROOM_ART,
@@ -42,7 +43,6 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ROOM_STYLE = {
 	"--room-image": `url('${ROOM_ART.wall}')`,
 	"--desk-image": `url('${ROOM_ART.desk}')`,
-	"--pennants-image": `url('${ROOM_ART.pennants}')`,
 	"--pennants-shadow": `url('${ROOM_ART.pennantsShadow}')`,
 	"--pennants-shadow-x": String(ROOM_PENNANTS_SHADOW.x),
 	"--pennants-shadow-y": String(ROOM_PENNANTS_SHADOW.y),
@@ -79,6 +79,14 @@ const FLIGHT_PLACE = placeInCell(ROOM_GRID, movedWindowRect(flightBox()));
 /** The desk's box, under the window. */
 const DESK_PLACE = placeInCell(ROOM_GRID, deskBox());
 
+/** A traced outline (0..1 of its box) as the shape that takes the pointer. */
+function hitClip(shape: ReadonlyArray<readonly [number, number]>): string {
+	const outline = shape
+		.map(([x, y]) => `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`)
+		.join(", ");
+	return `polygon(${outline})`;
+}
+
 /**
  * A clickable thing in the room: where its art goes, and the invisible
  * shape over it that takes the pointer.
@@ -92,12 +100,9 @@ function roomItem(
 	if (!place) {
 		return undefined;
 	}
-	const outline = hitShape
-		.map(([x, y]) => `${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%`)
-		.join(", ");
 	return {
 		cell: place.key,
-		hitStyle: { ...place.style, clipPath: `polygon(${outline})` },
+		hitStyle: { ...place.style, clipPath: hitClip(hitShape) },
 		artStyle: {
 			...place.style,
 			"--item-image": `url('${image}')`,
@@ -118,6 +123,15 @@ const PENNANTS_STYLE = hangOnWall(
 	ROOM_PENNANTS,
 	WALL_BLEED,
 );
+/** The link and the art each fill the group's box. */
+const PENNANTS_HIT_STYLE: CSSProperties = {
+	inset: 0,
+	clipPath: hitClip(PENNANTS_HIT_SHAPE),
+};
+const PENNANTS_ART_STYLE = {
+	inset: 0,
+	"--item-image": `url('${ROOM_ART.pennants}')`,
+} as CSSProperties;
 
 /** The door leaf's box in its frame, and the depth of the space it turns in. */
 const LEAF_PLACE = placeInCell(DOOR_GRID, DOOR_LEAF);
@@ -295,7 +309,15 @@ export function Room({ active }: RoomProps) {
 					overlays={wallOverlays}
 				>
 					{PENNANTS_STYLE && (
-						<div data-room-pennants="" style={PENNANTS_STYLE} />
+						<div data-room-pennants="" style={PENNANTS_STYLE}>
+							<Link
+								to="/education"
+								data-room-item=""
+								aria-label="Education"
+								style={PENNANTS_HIT_STYLE}
+							/>
+							<div data-room-item-art="" style={PENNANTS_ART_STYLE} />
+						</div>
 					)}
 				</Scene>
 			</div>

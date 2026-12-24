@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_scene/timeline")({
 });
 
 function TimelineSection() {
-	// The "work" half of the shared timeline; /education takes "school".
+	// The "work" half of the shared timeline.
 	// Still a placeholder rendering: the real view is a later phase.
 	const entries = TIMELINE.filter(
 		(entry): entry is WorkEntry => entry.kind === "work",

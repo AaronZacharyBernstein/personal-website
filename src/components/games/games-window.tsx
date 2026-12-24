@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { X } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useState } from "react";
+import { RoomWindow } from "#/components/room-window";
 import {
 	type Game,
 	gamesAt,
@@ -13,7 +13,6 @@ import {
 	recordOf,
 } from "#/content/games";
 import { teamLogo, teamName } from "#/content/teams";
-import { usePanelDialog } from "#/hooks/use-panel-dialog";
 import { StadiumMap, teamsOf } from "./stadium-map";
 import { Ticket } from "./ticket";
 
@@ -213,9 +212,8 @@ function MapView({ tab }: { tab: MapTab }) {
 }
 
 /**
- * The window the sports pile opens: nearly the whole screen, over the room.
- * It starts on a choice of two; which one is showing is in the URL, so Back
- * steps out the way the visitor came in.
+ * The window the sports pile opens. It starts on a choice of two; which one
+ * is showing is in the URL, so Back steps out the way the visitor came in.
  */
 export function GamesWindow({
 	view,
@@ -224,72 +222,42 @@ export function GamesWindow({
 	view: "teams" | "map" | undefined;
 	tab: MapTab;
 }) {
-	const { panelRef, titleId, close } = usePanelDialog();
-
-	// Changing view removes the link that was clicked; keep focus inside.
-	const shownView = useRef(view);
-	useEffect(() => {
-		if (shownView.current !== view) {
-			shownView.current = view;
-			panelRef.current?.focus();
-		}
-	}, [view, panelRef]);
-
 	return (
-		<div className="games">
-			{/* Pointer-only: the close button and Escape are the real ways out. */}
-			<div aria-hidden="true" className="games-scrim" onClick={close} />
-			<div
-				ref={panelRef}
-				role="dialog"
-				aria-modal="true"
-				aria-labelledby={titleId}
-				tabIndex={-1}
-				className="games-window motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-150"
-			>
-				<header className="games-top">
-					<h1 id={titleId}>{TITLES[view ?? "choice"]}</h1>
-					{view ? (
-						<nav aria-label="View" className="games-tabs">
-							<Link
-								to="/games"
-								search={{ view: "teams" }}
-								replace
-								data-on={view === "teams" || undefined}
-								aria-current={view === "teams" ? "page" : undefined}
-							>
-								My teams
-							</Link>
-							<Link
-								to="/games"
-								search={{ view: "map" }}
-								replace
-								data-on={view === "map" || undefined}
-								aria-current={view === "map" ? "page" : undefined}
-							>
-								Stadium map
-							</Link>
-						</nav>
-					) : null}
-					<button
-						type="button"
-						aria-label="Close"
-						className="games-close"
-						onClick={close}
-					>
-						<X aria-hidden="true" strokeWidth={3} />
-					</button>
-				</header>
-				<div className="games-body">
-					{view === "teams" ? (
-						<MyTeams />
-					) : view === "map" ? (
-						<MapView tab={tab} />
-					) : (
-						<Choice />
-					)}
-				</div>
-			</div>
-		</div>
+		<RoomWindow
+			title={TITLES[view ?? "choice"]}
+			className="games"
+			controls={
+				view ? (
+					<nav aria-label="View" className="games-tabs">
+						<Link
+							to="/games"
+							search={{ view: "teams" }}
+							replace
+							data-on={view === "teams" || undefined}
+							aria-current={view === "teams" ? "page" : undefined}
+						>
+							My teams
+						</Link>
+						<Link
+							to="/games"
+							search={{ view: "map" }}
+							replace
+							data-on={view === "map" || undefined}
+							aria-current={view === "map" ? "page" : undefined}
+						>
+							Stadium map
+						</Link>
+					</nav>
+				) : null
+			}
+		>
+			{view === "teams" ? (
+				<MyTeams />
+			) : view === "map" ? (
+				<MapView tab={tab} />
+			) : (
+				<Choice />
+			)}
+		</RoomWindow>
 	);
 }
