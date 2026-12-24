@@ -150,6 +150,62 @@ export function gridCells(
 }
 
 /**
+ * Where to hang something in the middle of a plain piece of wall that
+ * stretches: `wall` (fractions of the art's width) holds one whole stretch
+ * column and plain wall from the fixed columns beside it. The thing keeps
+ * its shape and its size in art pixels, and stays centred however wide the
+ * column gets; only where the wall is too narrow to leave `margin` on each
+ * side does it shrink. Its top is measured from the row below the stretch
+ * one, so it stays level with what is in that row.
+ *
+ * The box is a child of the grid itself, positioned in the stretch column:
+ * 100% is then the width that column has on this screen. Null if `wall`
+ * holds no stretch column.
+ */
+export function hangOnWall(
+	grid: StretchGrid,
+	art: { width: number; height: number },
+	thing: {
+		wall: { left: number; right: number };
+		width: number;
+		height: number;
+		top: number;
+		margin: number;
+	},
+	bleed?: GridBleed,
+): CSSProperties | null {
+	const { wall, width, height, top, margin } = thing;
+	const columns = gridSpans(grid.columns);
+	const rows = gridSpans(grid.rows);
+	const column = columns.findIndex(
+		(span) => span.stretch && span.start >= wall.left && span.end <= wall.right,
+	);
+	const row = rows.findIndex((span) => span.stretch) + 1;
+	if (column < 0 || row >= rows.length) {
+		return null;
+	}
+	// Plain wall on either side of the stretch column, in art pixels.
+	const before = (columns[column].start - wall.left) * art.width;
+	const after = (wall.right - columns[column].end) * art.width;
+	// Grid lines count from 1, and a bleed adds a track before the art's. Both
+	// lines are named: left out, the end of a positioned box is the grid's
+	// own far edge, not the next line.
+	const lines = (index: number) => {
+		const start = index + (bleed ? 2 : 1);
+		return `${start} / ${start + 1}`;
+	};
+	const size = `min(${width} * var(--u), 100% + ${fixed3(before + after - 2 * margin)} * var(--u))`;
+	return {
+		gridColumn: lines(column),
+		gridRow: lines(row),
+		width: size,
+		aspectRatio: `${width} / ${height}`,
+		left: `calc(50% + ${fixed3((after - before) / 2)} * var(--u) - ${size} / 2)`,
+		top: `calc(${fixed3(top - rows[row].start * art.height)} * var(--u))`,
+	};
+}
+
+/**
  * Where to lay something over the art at `rect` (fractions of the art):
  * the key of the fixed cell that holds it, and its box inside that cell in
  * percentages. Null if no fixed cell holds it — a config error that
