@@ -10,7 +10,7 @@
  */
 
 import { env, waitUntil } from "cloudflare:workers";
-import { getRequest } from "@tanstack/react-start/server";
+import { GITHUB_FRESHNESS } from "#/config/github";
 import { GITHUB_USERNAME } from "#/content/socials";
 import type {
 	GithubPinnedRepo,
@@ -18,13 +18,9 @@ import type {
 	GithubProfileResult,
 } from "./github.types";
 
-/** How long a good response is reused, in both cache layers. */
-const CACHE_SECONDS = 3600;
-/** How long a failure is remembered, so an outage is not hammered. */
-const FAILURE_SECONDS = 60;
 const TIMEOUT_MS = 5000;
-/** Bump when GithubProfile changes shape, to orphan older cache entries. */
-const CACHE_PATH = "/__cache/github-profile/v1";
+/** Bump when GithubProfile changes shape, to orphan older saved copies. */
+const CACHE_KEY = "github-profile/v1";
 
 const GRAPHQL_URL = "https://api.github.com/graphql";
 /** GitHub rejects requests without one. Generic: it identifies the client, not a person. */
@@ -174,11 +170,9 @@ async function fetchFromGithub(token: string): Promise<GithubProfileResult> {
 }
 
 /**
- * Second cache layer, per Worker isolate. The Cache API below is the real
- * one-hour cache, but Cloudflare only guarantees it on custom domains; this
- * keeps the GitHub call rare wherever the Worker runs, and also spares the
- * Cache API round trip on a warm isolate. Plain data and a timestamp only —
- * never a promise, which must not be shared across requests.
+ * The copy in front of KV, per Worker isolate: it spares a warm isolate the
+ * KV read. Plain data and a timestamp only — never a promise, which must not
+ * be shared across requests.
  */
 let memo: { result: GithubProfileResult; expiresAt: number } | null = null;
 
@@ -190,12 +184,48 @@ function remember(
 	return result;
 }
 
+/** A profile straight from GitHub: remembered here, and saved for everyone. */
+function keep(profile: GithubProfile): GithubProfileResult {
+	// Off the response path: the visitor does not wait for the write.
+	waitUntil(
+		env.GITHUB_CACHE.put(CACHE_KEY, JSON.stringify(profile), {
+			expirationTtl: GITHUB_FRESHNESS.keepSeconds,
+		}).catch((error: unknown) =>
+			console.error("GitHub profile cache write failed", error),
+		),
+	);
+	return remember(
+		{ ok: true, profile },
+		profile.fetchedAt + GITHUB_FRESHNESS.refreshAfterSeconds * 1000,
+	);
+}
+
+/** The saved copy whatever its age, or null. Never throws. */
+async function readSaved(): Promise<GithubProfile | null> {
+	try {
+		return await env.GITHUB_CACHE.get<GithubProfile>(CACHE_KEY, "json");
+	} catch (error) {
+		console.error("GitHub profile cache read failed", error);
+		return null;
+	}
+}
+
+/** For the next visitor. A failure leaves the copy already saved alone. */
+async function refresh(token: string): Promise<void> {
+	const result = await fetchFromGithub(token);
+	if (result.ok) {
+		keep(result.profile);
+	}
+}
+
 /**
  * The GitHub panel's data, from the nearest place that has it: this
- * isolate's memo, then the Workers Cache API, then GitHub itself.
+ * isolate's memo, then the copy saved in KV, then GitHub itself. How old a
+ * copy may be is set in src/config/github.ts.
  *
- * Always resolves. A missing token or a failed fetch comes back as
- * `{ ok: false }`, and the panel shows a plain profile link instead.
+ * Always resolves. A missing token or a failed fetch falls back to the saved
+ * copy at any age; with none, it comes back as `{ ok: false }` and the panel
+ * shows a plain profile link instead.
  */
 export async function loadGithubProfile(): Promise<GithubProfileResult> {
 	const now = Date.now();
@@ -203,54 +233,33 @@ export async function loadGithubProfile(): Promise<GithubProfileResult> {
 		return memo.result;
 	}
 
-	// `caches.default` is the Workers cache; the DOM lib's CacheStorage type
-	// does not know it, hence the cast. Absent outside workerd.
-	const cache = (
-		globalThis.caches as (CacheStorage & { default?: Cache }) | undefined
-	)?.default;
-	// Keyed on this site's own origin, as a URL that is never routed.
-	const cacheKey = new URL(CACHE_PATH, getRequest().url).toString();
-	if (cache) {
-		try {
-			const hit = await cache.match(cacheKey);
-			if (hit) {
-				const profile = (await hit.json()) as GithubProfile;
-				return remember(
-					{ ok: true, profile },
-					profile.fetchedAt + CACHE_SECONDS * 1000,
-				);
+	const token = env.GITHUB_TOKEN;
+	const retryAt = now + GITHUB_FRESHNESS.retryAfterSeconds * 1000;
+	const saved = await readSaved();
+	if (saved) {
+		const age = now - saved.fetchedAt;
+		if (age < GITHUB_FRESHNESS.refreshAfterSeconds * 1000) {
+			return remember(
+				{ ok: true, profile: saved },
+				saved.fetchedAt + GITHUB_FRESHNESS.refreshAfterSeconds * 1000,
+			);
+		}
+		if (age < GITHUB_FRESHNESS.maxAgeSeconds * 1000) {
+			if (token) {
+				waitUntil(refresh(token));
 			}
-		} catch (error) {
-			console.error("GitHub profile cache read failed", error);
+			// Remembered briefly, so a burst of visits starts one refresh and
+			// not one each. A refresh that succeeds replaces this.
+			return remember({ ok: true, profile: saved }, retryAt);
 		}
 	}
 
-	// After the cache on purpose: a cached profile is still served if the
-	// token is later removed or expires.
-	const token = env.GITHUB_TOKEN;
-	if (!token) {
-		return { ok: false, reason: "missing-token" };
+	const result: GithubProfileResult = token
+		? await fetchFromGithub(token)
+		: { ok: false, reason: "missing-token" };
+	if (result.ok) {
+		return keep(result.profile);
 	}
-
-	const result = await fetchFromGithub(token);
-	if (!result.ok) {
-		// Remembered briefly, and never written to the shared cache.
-		return remember(result, now + FAILURE_SECONDS * 1000);
-	}
-	if (cache) {
-		// Off the response path: the visitor does not wait for the write.
-		waitUntil(
-			cache
-				.put(
-					cacheKey,
-					Response.json(result.profile, {
-						headers: { "Cache-Control": `public, max-age=${CACHE_SECONDS}` },
-					}),
-				)
-				.catch((error: unknown) =>
-					console.error("GitHub profile cache write failed", error),
-				),
-		);
-	}
-	return remember(result, now + CACHE_SECONDS * 1000);
+	// Remembered briefly and never saved, so an outage is not hammered.
+	return remember(saved ? { ok: true, profile: saved } : result, retryAt);
 }

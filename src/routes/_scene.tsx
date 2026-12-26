@@ -23,6 +23,7 @@ import {
 import { ROOM_NAV_INSET, ROOM_NAV_ITEMS } from "#/config/room";
 import { DESKTOP_MEDIA_QUERY, SCENE_SECTION_HOTSPOTS } from "#/config/scene";
 import { SITE_NAME } from "#/content/site";
+import { useGithubWarmup } from "#/hooks/use-github-warmup";
 import { useMediaQuery } from "#/hooks/use-media-query";
 import { NavOpenContext } from "#/hooks/use-panel-dialog";
 import { cn } from "#/lib/utils.ts";
@@ -102,6 +103,11 @@ function SceneLayout() {
 				SECTION_ROUTES.some((route) => match.routeId === `/_scene${route}`),
 			),
 	});
+	const githubOpen = useRouterState({
+		select: (s) =>
+			s.matches.some((match) => match.routeId === "/_scene/github"),
+	});
+	useGithubWarmup(!githubOpen);
 	// Client-only chrome only. The room itself never consults this: it
 	// renders the same on the server at every width. What is left needs the
 	// real viewport — the calibration tool is a pointer-driven desktop
