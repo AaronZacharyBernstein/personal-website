@@ -3,5 +3,8 @@
   "name": "personal-website",
   "compatibility_date": "2025-09-02",
   "compatibility_flags": ["nodejs_compat"],
-  "main": "@tanstack/react-start/server-entry"
+  "main": "@tanstack/react-start/server-entry",
+  // The saved copy of the GitHub panel's data (src/lib/github.server.ts).
+  // No id on purpose: local dev simulates it, and the first deploy creates it.
+  "kv_namespaces": [{ "binding": "GITHUB_CACHE" }]
 }

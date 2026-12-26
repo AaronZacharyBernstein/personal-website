@@ -15,6 +15,15 @@ declare module "cloudflare:workers" {
 	export const env: {
 		/** Set with `.dev.vars` locally and `wrangler secret put` in production. */
 		readonly GITHUB_TOKEN?: string;
+		/** Bound in wrangler.jsonc. Only the calls this app makes. */
+		readonly GITHUB_CACHE: {
+			get<T>(key: string, type: "json"): Promise<T | null>;
+			put(
+				key: string,
+				value: string,
+				options?: { expirationTtl?: number },
+			): Promise<void>;
+		};
 	};
 	/** Keeps the Worker alive until the promise settles, after the response. */
 	export function waitUntil(promise: Promise<unknown>): void;
