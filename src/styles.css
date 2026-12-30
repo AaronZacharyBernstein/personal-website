@@ -510,29 +510,29 @@ body,
 }
 
 /*
- * The school pennants left of the window: a clickable thing like the ones
- * below, in a box of its own that hangs on the wall. ::before is their
+ * The Penn State pennant left of the window: a clickable thing like the
+ * ones below, in a box of its own that hangs on the wall. ::before is its
  * shadow, moved down and right (--u is the size of a wall pixel on this
- * screen); it stays on the wall when they rise.
+ * screen); it stays on the wall when the pennant rises.
  */
-[data-room-pennants] {
+[data-room-pennant] {
   position: absolute;
 }
 
-[data-room-pennants]::before {
+[data-room-pennant]::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: var(--pennants-shadow) 0 0 / 100% 100% no-repeat;
+  background: var(--pennant-shadow) 0 0 / 100% 100% no-repeat;
   transform: translate(
-    calc(var(--pennants-shadow-x) * var(--u)),
-    calc(var(--pennants-shadow-y) * var(--u))
+    calc(var(--pennant-shadow-x) * var(--u)),
+    calc(var(--pennant-shadow-y) * var(--u))
   );
 }
 
 /*
- * The clickable things in the room: the sports pile, the octocat, the
- * school pennants. The link
+ * The clickable things in the room: the sports pile, the octocat and the
+ * Penn State pennant. The link
  * over each (only its clip-path shape takes the pointer) opens its page; the
  * art itself is drawn by the box after it, which rises with a thin outline
  * on hover or keyboard focus.

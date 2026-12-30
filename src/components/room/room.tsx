@@ -10,15 +10,15 @@ import {
 	movedWindowRect,
 	OCTOCAT_HIT_SHAPE,
 	octocatBox,
-	PENNANTS_HIT_SHAPE,
+	PENNANT_HIT_SHAPE,
 	PILE_HIT_SHAPE,
 	pileBox,
 	ROOM_ART,
 	ROOM_FLIGHTS,
 	ROOM_GRID,
 	ROOM_ITEM_HOVER,
-	ROOM_PENNANTS,
-	ROOM_PENNANTS_SHADOW,
+	ROOM_PENNANT,
+	ROOM_PENNANT_SHADOW,
 	ROOM_SOURCE_PIXELS,
 } from "#/config/room";
 import { useMediaQuery } from "#/hooks/use-media-query";
@@ -43,9 +43,9 @@ const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ROOM_STYLE = {
 	"--room-image": `url('${ROOM_ART.wall}')`,
 	"--desk-image": `url('${ROOM_ART.desk}')`,
-	"--pennants-shadow": `url('${ROOM_ART.pennantsShadow}')`,
-	"--pennants-shadow-x": String(ROOM_PENNANTS_SHADOW.x),
-	"--pennants-shadow-y": String(ROOM_PENNANTS_SHADOW.y),
+	"--pennant-shadow": `url('${ROOM_ART.pennantShadow}')`,
+	"--pennant-shadow-x": String(ROOM_PENNANT_SHADOW.x),
+	"--pennant-shadow-y": String(ROOM_PENNANT_SHADOW.y),
 	"--item-lift": String(ROOM_ITEM_HOVER.lift),
 	"--item-outline": `${ROOM_ITEM_HOVER.outline}px`,
 	"--item-outline-color": ROOM_ITEM_HOVER.color,
@@ -116,21 +116,21 @@ const PILE = roomItem(pileBox(), ROOM_ART.pile, PILE_HIT_SHAPE);
 /** The octocat, on the front left corner of the desk. */
 const OCTOCAT = roomItem(octocatBox(), ROOM_ART.octocat, OCTOCAT_HIT_SHAPE);
 
-/** The school pennants, in the middle of the wall left of the window. */
-const PENNANTS_STYLE = hangOnWall(
+/** The Penn State pennant, in the middle of the wall left of the window. */
+const PENNANT_STYLE = hangOnWall(
 	ROOM_GRID,
 	ROOM_SOURCE_PIXELS.wall,
-	ROOM_PENNANTS,
+	ROOM_PENNANT,
 	WALL_BLEED,
 );
-/** The link and the art each fill the group's box. */
-const PENNANTS_HIT_STYLE: CSSProperties = {
+/** The link and the art each fill its box. */
+const PENNANT_HIT_STYLE: CSSProperties = {
 	inset: 0,
-	clipPath: hitClip(PENNANTS_HIT_SHAPE),
+	clipPath: hitClip(PENNANT_HIT_SHAPE),
 };
-const PENNANTS_ART_STYLE = {
+const PENNANT_ART_STYLE = {
 	inset: 0,
-	"--item-image": `url('${ROOM_ART.pennants}')`,
+	"--item-image": `url('${ROOM_ART.pennant}')`,
 } as CSSProperties;
 
 /** The door leaf's box in its frame, and the depth of the space it turns in. */
@@ -211,7 +211,7 @@ export interface RoomProps {
 
 /**
  * The homepage: the wall, the desk under its window with the octocat on it,
- * the sports pile in the corner, the school pennants beside the window, the
+ * the sports pile in the corner, the Penn State pennant beside the window, the
  * flights past it, and — on the first visit of a session — the door the
  * visitor walks in through.
  *
@@ -308,15 +308,15 @@ export function Room({ active }: RoomProps) {
 					attribute="data-room-grid"
 					overlays={wallOverlays}
 				>
-					{PENNANTS_STYLE && (
-						<div data-room-pennants="" style={PENNANTS_STYLE}>
+					{PENNANT_STYLE && (
+						<div data-room-pennant="" style={PENNANT_STYLE}>
 							<Link
 								to="/education"
 								data-room-item=""
 								aria-label="Education"
-								style={PENNANTS_HIT_STYLE}
+								style={PENNANT_HIT_STYLE}
 							/>
-							<div data-room-item-art="" style={PENNANTS_ART_STYLE} />
+							<div data-room-item-art="" style={PENNANT_ART_STYLE} />
 						</div>
 					)}
 				</Scene>

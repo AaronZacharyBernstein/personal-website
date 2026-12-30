@@ -1,13 +1,13 @@
 import { RoomWindow } from "#/components/room-window";
-import { BusRoute } from "./bus-route";
+import { Chalkboard } from "./chalkboard";
 
-export const EDUCATION_TITLE = "Where I went to school";
+export const EDUCATION_TITLE = "My classes at Penn State";
 
-/** The window the school pennants open. */
+/** The window the Penn State pennant opens. */
 export function EducationWindow() {
 	return (
 		<RoomWindow title={EDUCATION_TITLE}>
-			<BusRoute />
+			<Chalkboard />
 		</RoomWindow>
 	);
 }
