@@ -140,6 +140,7 @@ export const GAMES: ReadonlyArray<Game> = ([
 	game("2025-03-11", "hockey", ["nhl-ott", 5], ["nhl-phi", 2], WELLS_FARGO),
 	game("2025-03-13", "hockey", ["nhl-tb", 3], ["nhl-phi", 4], WELLS_FARGO, "Shootout"),
 	game("2026-01-06", "hockey", ["nhl-cbj", 2], ["nhl-sj", 5], SAP),
+	game("2026-12-26", "hockey", ["nhl-vgk", 3], ["nhl-sj", 4], SAP, "Shootout"),
 	// MLB
 	game("2022-07-03", "baseball", ["mlb-chw", 13], ["mlb-sf", 4], ORACLE),
 	game("2023-06-29", "baseball", ["mlb-nyy", 10], ["mlb-ath", 4], COLISEUM),
