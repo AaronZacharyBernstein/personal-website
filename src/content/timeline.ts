@@ -4,8 +4,7 @@
  * load-bearing, not decorative: an entry with the wrong `kind` shows up in
  * the wrong section. A discriminated union (not optional fields) keeps the
  * shapes honest — a work entry cannot carry a GPA, and a school entry cannot
- * carry positions. (/education shows every school since kindergarten, from
- * schools.ts.)
+ * carry positions.
  *
  * Every dated string, title, and bullet below is transcribed verbatim from
  * public/resume.pdf. Do not "fix" wording here without changing the PDF too.

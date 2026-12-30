@@ -31,8 +31,8 @@ function artReady(): Promise<unknown> {
 			ROOM_ART.wall,
 			ROOM_ART.desk,
 			ROOM_ART.pile,
-			ROOM_ART.pennants,
-			ROOM_ART.pennantsShadow,
+			ROOM_ART.pennant,
+			ROOM_ART.pennantShadow,
 			ROOM_ART.door,
 			ROOM_ART.doorLeaf,
 		].map((url) => {

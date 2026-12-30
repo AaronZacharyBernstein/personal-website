@@ -1,242 +1,264 @@
 /*
- * What is inside the education window (components/education/): the bus
- * route. The window itself, its colours and its lettering are in
- * components/room-window.css; the drawing's measures are in
- * config/bus-route.ts. Sky and hills are the ones outside the room's window.
+ * What is inside the education window (components/education/): a chalkboard
+ * with one school year on it, and a tray of chalk to change the year. The
+ * window itself, its colours and its lettering are in
+ * components/room-window.css.
  */
-.bus-route {
-	/* Narrower than this the drawing scrolls sideways instead of shrinking. */
-	--narrowest: 1050px;
+@font-face {
+	font-family: "Caveat Brush";
+	font-weight: 400;
+	font-display: block;
+	src: url("/fonts/caveat-brush-400.woff2") format("woff2");
+}
+
+.chalkboard {
+	--wipe: 520ms;
+	/* Each thing on the board takes `write`, starting `turn` after the last. */
+	--write: 260ms;
+	--write-turn: 95ms;
+	--wood: #e08a26;
+	display: flex;
 	height: 100%;
-	overflow: auto hidden;
-	border-top: 4px solid var(--ink);
-	background: #7be0fd;
+	flex-direction: column;
+	padding: 2px 20px 18px;
+}
+
+.chalkboard-frame {
+	min-height: 0;
+	flex: 1;
+	padding: 15px;
+	border: 4px solid var(--ink);
+	border-radius: 6px;
+	background: var(--wood);
+}
+
+.chalkboard-slate {
+	position: relative;
+	height: 100%;
+	overflow: hidden;
+	border: 4px solid var(--ink);
+	background:
+		radial-gradient(60% 45% at 28% 35%, rgb(255 255 255 / 6%), transparent),
+		radial-gradient(50% 60% at 78% 70%, rgb(255 255 255 / 5%), transparent),
+		#2c3338;
 	container-type: size;
 }
 
-.bus-route-scene {
-	position: relative;
-	/* Never wider than its own shape (1400x600) needs at this height. */
-	width: max(100%, min(100cqh * 7 / 3, var(--narrowest)));
-	height: 100%;
-	overflow: hidden;
-}
-
-/* The land and the road carry on past the drawing's edges. */
-.bus-route svg {
+/*
+ * The mask is chalk's grain: specks of the slate showing through. A picture
+ * and not a filter, so it is drawn once and not on every frame.
+ */
+.chalkboard-writing {
 	position: absolute;
 	inset: 0;
-	width: 100%;
-	height: 100%;
-	overflow: visible;
+	display: grid;
+	overflow-y: auto;
+	grid-template-columns: 25% minmax(0, 1fr);
+	align-items: center;
+	align-content: safe center;
+	gap: 2cqw;
+	padding: 12px 4cqw;
+	color: var(--chalk);
+	font-family: "Caveat Brush", cursive;
+	mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='g' x='0' y='0' width='1' height='1'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -5 3.75'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 
-.bus-route text {
-	fill: var(--ink);
-	text-anchor: middle;
+.chalkboard-writing h2 {
+	font-family: inherit;
+	font-size: clamp(38px, 5cqw, 84px);
+	line-height: 1;
 }
 
-.bus-route-name {
-	font: 400 21px var(--slab);
+.chalkboard-writing header p {
+	margin-top: 6px;
+	font-size: clamp(22px, 2.4cqw, 38px);
 }
 
-.bus-route-grades {
-	font-size: 15.6px;
-	font-weight: 700;
+.chalkboard-writing header svg {
+	display: block;
+	width: 88%;
+	margin-top: 4px;
 }
 
-.bus-route-years {
-	font-size: 17px;
+.chalkboard-writing ul {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: min(4.6cqh, 34px) 3cqw;
 }
 
-.bus-route-cloud {
-	fill: #fff8ea;
-	stroke: var(--ink);
-	stroke-linejoin: round;
-	stroke-width: 3.5;
+.chalkboard-writing :is(b, span) {
+	display: block;
+	text-wrap: balance;
 }
 
-.bus-route-hills {
-	fill: #9db427;
-	stroke: var(--ink);
-	stroke-width: 4;
+.chalkboard-writing b {
+	font-size: clamp(24px, min(3.3cqw, 9cqh), 54px);
+	font-weight: 400;
+	line-height: 1;
 }
 
-.bus-route-field {
-	fill: #bccb3a;
+.chalkboard-writing span {
+	font-size: clamp(17px, min(2cqw, 5.8cqh), 33px);
+	line-height: 1.1;
 }
 
-.bus-route-road-edge {
-	fill: none;
-	stroke: var(--ink);
+.chalkboard-eraser {
+	position: absolute;
+	top: 9%;
+	left: -76px;
+	width: 76px;
+	height: 82%;
+	border: 4px solid var(--ink);
+	border-radius: 8px;
+	background: linear-gradient(
+		90deg,
+		#d9cdb6 0 22px,
+		var(--ink) 22px 26px,
+		#a9743c 26px
+	);
 }
 
-.bus-route-road {
-	fill: none;
-	stroke: #5b5a5e;
+.chalkboard-tray {
+	display: flex;
+	gap: 1.4vw;
+	margin: 0 16px;
+	padding: 14px 3vw 11px;
+	border: 4px solid var(--ink);
+	border-top: 0;
+	border-radius: 0 0 8px 8px;
+	background: linear-gradient(
+		#e9a14a calc(100% - 15px),
+		var(--ink) 0 calc(100% - 11px),
+		#b96c18 0
+	);
 }
 
-.bus-route-dashes {
-	fill: none;
-	stroke: #ffc93c;
-	stroke-dasharray: 26 20;
-	stroke-width: 5;
+.chalkboard-tray button {
+	height: 46px;
+	min-width: 0;
+	flex: 1;
+	border: 3.5px solid var(--ink);
+	border-radius: 7px 12px 12px 7px / 9px 23px 23px 9px;
+	background:
+		linear-gradient(
+			rgb(255 255 255 / 55%) 0 22%,
+			transparent 22% 76%,
+			rgb(0 0 0 / 13%) 76%
+		),
+		var(--chalk);
+	font-family: var(--slab);
+	font-size: 19px;
+	line-height: 1;
 }
 
-.bus-route-pole {
-	fill: #9aa0a4;
-	stroke: var(--ink);
-	stroke-width: 3.5;
+.chalkboard-tray button:hover {
+	translate: 0 -4px;
 }
 
-.bus-route-board {
-	fill: var(--paper);
-	stroke: var(--ink);
-	stroke-width: 4;
+/* Picked up. */
+.chalkboard-tray button[aria-selected="true"] {
+	box-shadow: 0 10px 0 -3px rgb(28 23 18 / 35%);
+	translate: 0 -10px;
 }
 
-.bus-route-shade {
-	fill: var(--ink);
-	opacity: 0.2;
-}
-
-/* The bus */
-.bus-shade {
-	fill: var(--ink);
-	opacity: 0.3;
-}
-
-.bus-body {
-	fill: #ffc21f;
-	stroke: var(--ink);
-	stroke-linejoin: round;
-	stroke-width: 4;
-}
-
-.bus-stripes {
-	stroke: var(--ink);
-	stroke-width: 3;
-}
-
-.bus-glass {
-	fill: #c9eefc;
-	stroke: var(--ink);
-	stroke-linejoin: round;
-	stroke-width: 3;
-}
-
-.bus-headlight {
-	fill: #fff3b0;
-	stroke: var(--ink);
-	stroke-width: 2.5;
-}
-
-.bus-lights {
-	stroke: #c8321e;
-	stroke-linecap: round;
-	stroke-width: 6;
-}
-
-.bus-tyre {
-	fill: #2b2724;
-	stroke: var(--ink);
-	stroke-width: 3;
-}
-
-.bus-hub {
-	fill: #d9d4c8;
-	stroke: var(--ink);
-	stroke-width: 2;
-}
-
-.bus-hub circle {
-	stroke: none;
-}
-
-/*
- * The drive: off screen to the first school in 1.3s, then 0.95s from each
- * school to the next, with 0.38s at each. The run-up is two stops' worth of
- * road (BUS_RUN_UP) and the schools are evenly spaced after it, so they are
- * at 2/6, 3/6 ... 6/6 of the way. A sixth school needs new keyframes.
- */
 @media (prefers-reduced-motion: no-preference) {
-	@supports (offset-path: path("M0 0H1")) {
-		.bus {
-			animation: bus-drive 6.62s 0.4s both;
-			offset-path: var(--drive);
-			transform: none;
-		}
+	.chalkboard-writing :is(h2, p, svg, li) {
+		animation: chalkboard-write var(--write) linear backwards;
+		animation-delay: calc(var(--turn) * var(--write-turn));
+	}
 
-		/* 2.9 turns of the wheel from stop to stop. */
-		.bus-hub {
-			animation: bus-wheel 6.62s 0.4s both;
-		}
+	/* The eraser and the edge of what is left of the writing move as one. */
+	[data-wiping] > .chalkboard-writing {
+		animation: chalkboard-wipe var(--wipe) ease-in-out both;
+	}
+
+	.chalkboard-eraser {
+		animation: chalkboard-erase var(--wipe) ease-in-out both;
+	}
+
+	.chalkboard-tray button {
+		transition: translate 160ms ease-out;
 	}
 }
 
-@keyframes bus-drive {
-	0% {
-		offset-distance: 0%;
-		animation-timing-function: ease-out;
+@keyframes chalkboard-write {
+	from {
+		clip-path: inset(-10% 100% -10% 0);
 	}
-	19.6%,
-	25.4% {
-		offset-distance: 33.333%;
-		animation-timing-function: ease-in-out;
-	}
-	39.7%,
-	45.5% {
-		offset-distance: 50%;
-		animation-timing-function: ease-in-out;
-	}
-	59.8%,
-	65.6% {
-		offset-distance: 66.667%;
-		animation-timing-function: ease-in-out;
-	}
-	79.9%,
-	85.6% {
-		offset-distance: 83.333%;
-		animation-timing-function: ease-in-out;
-	}
-	100% {
-		offset-distance: 100%;
+	to {
+		clip-path: inset(-10% -5% -10% 0);
 	}
 }
 
-@keyframes bus-wheel {
-	0% {
-		transform: rotate(0turn);
-		animation-timing-function: ease-out;
+@keyframes chalkboard-wipe {
+	from {
+		clip-path: inset(0 0 0 -38px);
 	}
-	19.6%,
-	25.4% {
-		transform: rotate(5.8turn);
-		animation-timing-function: ease-in-out;
-	}
-	39.7%,
-	45.5% {
-		transform: rotate(8.7turn);
-		animation-timing-function: ease-in-out;
-	}
-	59.8%,
-	65.6% {
-		transform: rotate(11.6turn);
-		animation-timing-function: ease-in-out;
-	}
-	79.9%,
-	85.6% {
-		transform: rotate(14.5turn);
-		animation-timing-function: ease-in-out;
-	}
-	100% {
-		transform: rotate(17.4turn);
+	to {
+		clip-path: inset(0 0 0 calc(100% + 38px));
 	}
 }
 
-/* Phones: drawn larger, as there is only room for a sign or so at a time. */
+@keyframes chalkboard-erase {
+	to {
+		transform: translateX(calc(100cqw + 76px));
+	}
+}
+
+/* Phones: the board grows with what is on it, and the window scrolls. */
 @media (max-width: 767px) {
-	.bus-route {
-		--narrowest: 1300px;
+	.chalkboard {
+		height: auto;
+		min-height: 100%;
+		padding: 0 8px 10px;
+	}
+
+	.chalkboard-frame {
+		display: grid;
+		padding: 8px;
+	}
+
+	.chalkboard-slate {
+		height: auto;
+		container-type: inline-size;
+	}
+
+	.chalkboard-writing {
+		position: relative;
+		inset: auto;
+		grid-template-columns: minmax(0, 1fr);
+		align-content: start;
+		gap: 20px;
+		padding: 18px;
+	}
+
+	.chalkboard-writing header svg {
+		width: 60%;
+	}
+
+	.chalkboard-writing ul {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+
+	.chalkboard-writing b {
+		font-size: 27px;
+	}
+
+	.chalkboard-writing span {
+		font-size: 19px;
+	}
+
+	.chalkboard-tray {
+		position: sticky;
+		bottom: 0;
+		gap: 5px;
+		margin: 0;
+		padding-inline: 6px;
+	}
+
+	.chalkboard-tray button {
+		height: 42px;
+		font-size: 11px;
 	}
 }
